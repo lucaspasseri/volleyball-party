@@ -37,6 +37,9 @@ export default async function OrganizerPage() {
             <a className="text-link" href="/organizador">
               Atualizar lista
             </a>
+            <a className="text-link" href="/admin/analytics">
+              Análise do convite
+            </a>
           </div>
           <p>
             Ocultar remove a resposta da lista pública, da contagem e da

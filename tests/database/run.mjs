@@ -91,6 +91,8 @@ try {
       "tests/database/characters.sql",
       "-f",
       "tests/database/analytics.sql",
+      "-f",
+      "tests/database/analytics-report.sql",
     ]);
     const analytics = (...args) => run(process.execPath, ["scripts/analytics.mjs", "dev", ...args], {
       ...process.env,

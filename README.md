@@ -120,7 +120,7 @@ Install the browser once with `npx playwright install chromium`. For the databas
 
 ## Migrations and deployment
 
-The analytics roadmap documents opt-in metrics, event definitions, the analytics migration and retention commands. [Analytics roadmap and operator guide](docs/ANALYTICS.md)
+Organizers can open **Análise do convite** from **Lista do organizador** or visit `/admin/analytics` after signing in. Apply migration 009 before deploying the dashboard. [Analytics roadmap and operator guide](docs/ANALYTICS.md) · [Metric dictionary](docs/ANALYTICS-METRICS.md)
 
 The numbered SQL files in `db/` are the migration history. Append the next numbered file when the schema changes. The runner takes a transaction lock, checks the target database and records SHA-256 checksums. Replaying an up-to-date database leaves existing responses and placements in place. A pre-history installation needs a schema and initialization-data comparison against a clean database before using `--baseline NNN_name.sql`. [Migration runner](scripts/migrate.mjs)
 

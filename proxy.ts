@@ -2,11 +2,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { auth } from "@/lib/auth/server";
 
 const sessionProxy = auth?.middleware({
-  publicRoutes: ["/", "/auth/callback", "/organizador"],
+  publicRoutes: ["/", "/auth/callback", "/organizador", "/admin/analytics"],
 });
 
 export async function proxy(request: NextRequest) {
-  // The organizer page, CSV and actions each enforce authorization at the data boundary.
+  // Organizer routes enforce authorization at the data boundary.
   const response = sessionProxy
     ? await sessionProxy(request)
     : NextResponse.next();
@@ -17,5 +17,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/auth/callback", "/organizador/:path*"],
+  matcher: ["/", "/auth/callback", "/organizador/:path*", "/admin/analytics"],
 };

@@ -12,6 +12,7 @@ import { artPoint } from "../../lib/beach-art";
 import { stickerIds, stickers, type StickerId } from "../../lib/stickers";
 import { Pool } from "pg";
 import { basename, isAbsolute } from "node:path";
+import { readFile } from "node:fs/promises";
 
 const ownerUrl = process.env.PESCA_TEST_OWNER_URL;
 if (!ownerUrl) throw new Error("Use npm run test:e2e:rsvp.");
@@ -206,6 +207,8 @@ async function handle(
       return send({ ok: true });
     case "/__control": {
       const body = await read();
+      if (body.analyticsReportSample)
+        await db.query(await readFile(new URL("./analytics-report.sql", import.meta.url), "utf8"));
       if (body.nextOrganizer) nextActor = organizer;
       if (body.nextGuest) nextActor = secondGuest;
       if (body.revokeSessions) tokens.clear();
