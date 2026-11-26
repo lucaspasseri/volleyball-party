@@ -2,6 +2,8 @@
 
 O Google autentica o convidado via Managed Better Auth. O SDK da Neon processa o retorno do OAuth, cria os cookies e verifica a sessão nas operações do servidor. O aplicativo usa o ID autenticado para vincular o perfil, a resposta e a figurinha da praia. A configuração da Neon está no [README](../README.md#guest-accounts-and-database).
 
+A seção de presença mostra a contagem de confirmações. O botão **Descubra quem já confirmou presença!** carrega os primeiros nomes compartilhados e as fotos autorizadas. A lista pode ser fechada a qualquer momento, e o formulário de confirmação fica disponível independentemente da lista.
+
 ## Acesso do organizador
 
 Entre pelo convite com a conta Google do organizador. No painel **Auth → Users** da mesma branch Neon, copie o ID dessa conta. Na conexão administrativa do PostgreSQL, execute:

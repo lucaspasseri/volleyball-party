@@ -1,17 +1,17 @@
 import { PartyPopper } from "lucide-react";
 import { Reveal } from "@/components/motion/reveal";
 import { Volleyball } from "@/components/illustrations/beach";
-import { getRsvpView } from "@/lib/rsvp-data";
+import { getAttendanceSummary, getRsvpView } from "@/lib/rsvp-data";
 import { AttendanceList } from "@/components/ui/attendance-list";
 import { RsvpExperience } from "@/components/ui/rsvp-experience";
 import { Suspense } from "react";
 
 async function RsvpForm({ authNotice }: { authNotice?: string }) {
-  const { attendance, ...view } = await getRsvpView();
+  const [view, attendance] = await Promise.all([getRsvpView(), getAttendanceSummary()]);
   return (
     <>
       <RsvpExperience view={view} authNotice={authNotice} />
-      <AttendanceList attendance={attendance} configured={view.configured} />
+      <AttendanceList attendance={attendance} configured={view.configured} rsvpRevision={view.rsvp?.updated_at} />
     </>
   );
 }

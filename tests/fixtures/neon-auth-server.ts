@@ -39,7 +39,7 @@ let missingProfile = false;
 
 const initialized = db.query(`
   insert into pesca.organizers values ('guest-test-organizer');
-  create table pesca.test_controls(fail_save boolean default false, delay_save integer default 0);
+  create table pesca.test_controls(fail_save boolean default false, delay_save integer default 0, fail_analytics boolean default false);
   insert into pesca.test_controls default values;
   create function pesca.test_write_fault() returns trigger
   language plpgsql as $$
@@ -55,6 +55,17 @@ const initialized = db.query(`
     for each row execute function pesca.test_write_fault();
   create trigger test_write_fault before insert on pesca.sticker_placements
     for each row execute function pesca.test_write_fault();
+  create function pesca.test_analytics_fault() returns trigger
+  language plpgsql as $$
+  begin
+    if new.name = 'rsvp_completed' and (select fail_analytics from pesca.test_controls) then
+      raise exception 'Simulated analytics write failure';
+    end if;
+    return new;
+  end;
+  $$;
+  create trigger test_analytics_fault before insert on pesca.analytics_events
+    for each row execute function pesca.test_analytics_fault();
 `);
 
 function session(token: string, actor: string) {
@@ -184,7 +195,9 @@ async function handle(
       return send({ ok: true });
     case "/__reset":
       await db.query(
-        "truncate pesca.character_photos, pesca.guest_profiles, pesca.rsvps, pesca.sticker_placements, pesca.mutation_limits; update pesca.test_controls set fail_save=false, delay_save=0",
+        `truncate pesca.character_photos, pesca.guest_profiles, pesca.rsvps, pesca.sticker_placements,
+          pesca.mutation_limits, pesca.analytics_events, pesca.analytics_ingestion_limit;
+          update pesca.test_controls set fail_save=false, delay_save=0, fail_analytics=false`,
       );
       tokens.clear();
       challenges.clear();
@@ -198,11 +211,28 @@ async function handle(
       if (body.revokeSessions) tokens.clear();
       missingProfile = body.missingProfile ?? missingProfile;
       await db.query(
-        "update pesca.test_controls set fail_save=coalesce($1,fail_save), delay_save=coalesce($2,delay_save)",
-        [body.failSave ?? null, body.delaySave ?? null],
+        `update pesca.test_controls set fail_save=coalesce($1,fail_save),
+          delay_save=coalesce($2,delay_save), fail_analytics=coalesce($3,fail_analytics)`,
+        [body.failSave ?? null, body.delaySave ?? null, body.failAnalytics ?? null],
       );
       if (body.populateBeach)
         await populateBeach(body.populateBeach);
+      if (body.populateAttendance) {
+        for (const [name, publicVisibility] of [["Aurora Luz", true], ["Segredo Particular", false]] as const) {
+          await db.query("select pesca.save_rsvp($1,$2::jsonb,'')", [
+            `sample-${name}`,
+            {
+              full_name: name,
+              attendance_status: "going",
+              companions_count: 0,
+              contribution: "",
+              message: "",
+              public_visibility_consent: publicVisibility,
+              avatar_visibility_consent: false,
+            },
+          ]);
+        }
+      }
       return send({ ok: true });
     }
     case "/__state": {
@@ -218,6 +248,10 @@ async function handle(
           stickers.rows.map((row) => [row.guest_id, row]),
         ),
       });
+    }
+    case "/__analytics": {
+      const { rows } = await db.query("select * from pesca.analytics_events order by ingested_at, id");
+      return send(rows);
     }
     case "/test/auth/sign-in/social": {
       const { provider, callbackURL } = await read();

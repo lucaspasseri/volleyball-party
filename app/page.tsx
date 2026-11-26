@@ -1,4 +1,5 @@
 import { Navigation } from "@/components/ui/navigation";
+import { AnalyticsPreferences } from "@/components/ui/analytics-preferences";
 import { Hero } from "@/components/sections/hero";
 import { When } from "@/components/sections/when";
 import { Where } from "@/components/sections/where";
@@ -48,6 +49,9 @@ export default async function Page({
           · COPACABANA
         </span>
       </footer>
+      <div className="container analytics-footer">
+        <AnalyticsPreferences />
+      </div>
     </>
   );
 }

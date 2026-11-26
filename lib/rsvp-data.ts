@@ -4,6 +4,7 @@ import { z } from "zod";
 import { auth, getGuest } from "@/lib/auth/server";
 import { databaseConfigured, queryValue } from "@/lib/db";
 import {
+  attendanceSummarySchema,
   profileSchema,
   publicAttendanceSchema,
   safeAvatarUrl,
@@ -16,24 +17,26 @@ const guestResponse = z.object({
   profile: profileSchema,
 });
 
+export async function getPublicAttendance() {
+  if (!auth || !databaseConfigured()) return null;
+  return publicAttendanceSchema.parse(await queryValue("select pesca.public_attendance() as value"));
+}
+
 export const getRsvpView = cache(async (): Promise<RsvpView> => {
   const view: RsvpView = {
     configured: Boolean(auth) && databaseConfigured(),
     user: null,
     rsvp: null,
     profile: null,
-    attendance: null,
     inviteRequired: false,
     organizer: false,
   };
   if (!view.configured) return view;
   try {
-    const [user, attendance, inviteRequired] = await Promise.all([
+    const [user, inviteRequired] = await Promise.all([
       getGuest(),
-      queryValue("select pesca.public_attendance() as value"),
       queryValue("select pesca.invitation_required() as value"),
     ]);
-    view.attendance = publicAttendanceSchema.parse(attendance);
     view.inviteRequired = inviteRequired === true;
     if (user) {
       view.user = {
@@ -51,7 +54,16 @@ export const getRsvpView = cache(async (): Promise<RsvpView> => {
     }
   } catch {
     view.error =
-      "A lista fez uma pausa. Recarregue a página para tentar de novo; seus dados continuam guardados.";
+      "Não conseguimos preparar sua confirmação. Recarregue a página para tentar de novo; seus dados continuam guardados.";
   }
   return view;
 });
+
+export async function getAttendanceSummary() {
+  if (!auth || !databaseConfigured()) return null;
+  try {
+    return attendanceSummarySchema.parse(await queryValue("select pesca.public_attendance_summary() as value"));
+  } catch {
+    return null;
+  }
+}

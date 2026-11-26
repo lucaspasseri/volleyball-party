@@ -257,8 +257,7 @@ export function destination(
   const target = (snap && nearbyAnchor(p, others, sticker)) || p;
   return { ...target, zone_id: zoneAt(target) };
 }
-const placementFields = z.strictObject({
-  character: characterSchema.optional(),
+export const placementPositionSchema = z.strictObject({
   sticker_id: z.enum(sceneStickerIds),
   zone_id: z.enum(zoneIds),
   x: z
@@ -270,6 +269,7 @@ const placementFields = z.strictObject({
     .min(inset.y)
     .max(1 - inset.y),
 });
+const placementFields = placementPositionSchema.extend({ character: characterSchema.optional() });
 function validComposition(p: z.infer<typeof placementFields>) {
   return isCharacter(p.sticker_id) === Boolean(p.character);
 }

@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
+import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,11 +11,14 @@ let child;
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, () => child?.kill(signal));
 }
-function run(command, args, env = process.env) {
-  const result = spawnSync(command, args, { stdio: "inherit", env });
+function run(command, args, env = process.env, stdio = "inherit") {
+  const result = spawnSync(command, args, { stdio, env, encoding: "utf8" });
   if (result.error) throw result.error;
-  if (result.status !== 0)
+  if (result.status !== 0) {
+    if (result.stderr) console.error(result.stderr.trim());
     throw new Error(`${command} exited with ${result.status}`);
+  }
+  return result.stdout;
 }
 try {
   run("initdb", [
@@ -85,7 +89,20 @@ try {
       "tests/database/beach.sql",
       "-f",
       "tests/database/characters.sql",
+      "-f",
+      "tests/database/analytics.sql",
     ]);
+    const analytics = (...args) => run(process.execPath, ["scripts/analytics.mjs", "dev", ...args], {
+      ...process.env,
+      DEV_ADMIN_DATABASE_URL: url("pesca_test_owner"),
+      ANALYTICS_RETENTION_DAYS: "90",
+    }, "pipe");
+    assert.match(analytics("cleanup"), /^1 analytics events older/);
+    const [expired] = JSON.parse(analytics("recent", "--event", "page_viewed", "--limit", "1"));
+    assert.deepEqual(expired.properties, {});
+    assert.match(analytics("cleanup", "--apply"), /^Deleted 1 analytics events/);
+    assert.deepEqual(JSON.parse(analytics("counts")), [{ name: "rsvp_completed", count: "1" }]);
+    console.log("Analytics CLI and retention assertions passed.");
   }
 } finally {
   if (started) run("pg_ctl", ["-D", cluster, "-m", "fast", "stop"]);

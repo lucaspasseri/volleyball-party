@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { NextRequest } from "next/server";
+import { addStickerRemovalHeader } from "@/lib/analytics/sticker-server";
 import { getGuest } from "@/lib/auth/server";
 import { siteOrigin } from "@/lib/site-origin";
 import { queryValue } from "@/lib/db";
@@ -30,7 +32,7 @@ export async function GET(_request: Request, context: Context) {
       })
     : new Response(null, { status: 404, headers });
 }
-export async function DELETE(request: Request, context: Context) {
+export async function DELETE(request: NextRequest, context: Context) {
   if (request.headers.get("origin") !== siteOrigin())
     return new Response(null, { status: 403 });
   const guest = await getGuest();
@@ -39,8 +41,11 @@ export async function DELETE(request: Request, context: Context) {
   if (!z.uuid().safeParse(id).success)
     return new Response(null, { status: 404 });
   const removed = await queryValue(
-    "select pesca.remove_character_photo($1,$2) as value",
+    "select pesca.remove_character_photo_with_placement($1,$2) as value",
     [guest.id, id],
   );
-  return new Response(null, { status: removed ? 204 : 404, headers });
+  if (!removed) return new Response(null, { status: 404, headers });
+  const responseHeaders = new Headers(headers);
+  addStickerRemovalHeader(responseHeaders, request, removed);
+  return new Response(null, { status: 204, headers: responseHeaders });
 }

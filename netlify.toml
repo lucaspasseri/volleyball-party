@@ -1,0 +1,5 @@
+[[redirects]]
+  from = "https://volleyball-party.netlify.app/*"
+  to = "https://volleyball-party.paxeri.dev/:splat"
+  status = 301
+  force = true

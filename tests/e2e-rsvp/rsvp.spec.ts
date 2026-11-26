@@ -89,6 +89,8 @@ test("public invitation, mocked OAuth callback, private RSVP, edits, counts and 
   await page.getByLabel(/O que posso levar/).selectOption("Gelo");
   await page.getByLabel(/Acompanhantes/).fill("2");
   await page.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect(page.locator(".guest-chips li")).toHaveCount(0);
+  await page.getByRole("button", { name: "Descubra quem já confirmou presença!" }).click();
   await expect(page.locator(".guest-chips li")).toHaveText("MMaria");
   await expect(page.locator(".attendance-meta").first()).toContainText(
     "2 acompanhantes",

@@ -1,10 +1,11 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useState, useTransition, type FormEvent } from "react";
+import { useRef, useState, useTransition, type FormEvent } from "react";
 import { Check, LogOut, ShieldCheck, Sparkles } from "lucide-react";
 import { saveRsvp } from "@/app/actions/rsvp";
 import { signInWithGoogle, signOut } from "@/app/actions/auth";
+import { getAnalyticsIdentity, getAnalyticsPreference, trackEvent } from "@/lib/analytics/client";
 import {
   attendanceOptions,
   contributions,
@@ -14,11 +15,15 @@ import {
   type RsvpView,
 } from "@/lib/rsvp";
 
+function startRsvp() {
+  trackEvent("rsvp_started", {});
+}
+
 export function RsvpExperience({
   view,
   authNotice,
 }: {
-  view: Omit<RsvpView, "attendance">;
+  view: RsvpView;
   authNotice?: string;
 }) {
   const reduced = useReducedMotion();
@@ -39,16 +44,31 @@ export function RsvpExperience({
   const [celebrate, setCelebrate] = useState(false);
   const [pending, startTransition] = useTransition();
   const [authPending, startAuthTransition] = useTransition();
+  const reportingInvalid = useRef(false);
+  function reportInvalid() {
+    if (reportingInvalid.current) return;
+    reportingInvalid.current = true;
+    window.setTimeout(() => { reportingInvalid.current = false; }, 0);
+    startRsvp();
+    trackEvent("rsvp_failed", { category: "validation" });
+  }
   function update<K extends keyof RsvpInput>(key: K, value: RsvpInput[K]) {
     setValues((current) => ({ ...current, [key]: value }));
   }
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (pending) return;
+    startRsvp();
+    trackEvent("rsvp_submitted", {});
+    const identity = getAnalyticsIdentity();
     setResult(null);
     startTransition(async () => {
       try {
-        const response = await saveRsvp(values);
+        const response = await saveRsvp(values, identity);
         setResult(response);
+        if (!response.ok && identity) {
+          trackEvent("rsvp_failed", { category: response.failureCategory ?? "unavailable" });
+        }
         if (response.ok && response.rsvp) {
           setSaved(response.rsvp);
           setEditing(false);
@@ -59,6 +79,7 @@ export function RsvpExperience({
           );
         }
       } catch {
+        if (identity) trackEvent("rsvp_failed", { category: "network" });
         setResult({
           ok: false,
           message:
@@ -68,6 +89,8 @@ export function RsvpExperience({
     });
   }
   function authenticate(logout = false) {
+    const measure = !logout && getAnalyticsPreference() === "allow";
+    if (!logout) startRsvp();
     setAuthError("");
     startAuthTransition(async () => {
       try {
@@ -78,9 +101,13 @@ export function RsvpExperience({
         } else {
           const response = await signInWithGoogle();
           if (response.url) window.location.assign(response.url);
-          else setAuthError(response.error ?? "Tente entrar novamente.");
+          else {
+            if (measure) trackEvent("rsvp_failed", { category: "sign_in" });
+            setAuthError(response.error ?? "Tente entrar novamente.");
+          }
         }
       } catch {
+        if (measure) trackEvent("rsvp_failed", { category: "network" });
         setAuthError("A conexão deu uma pausa. Tente de novo.");
       }
     });
@@ -206,6 +233,7 @@ export function RsvpExperience({
             <button
               className="text-link edit-rsvp"
               onClick={() => {
+                startRsvp();
                 setEditing(true);
                 setCelebrate(false);
                 setResult(null);
@@ -236,6 +264,11 @@ export function RsvpExperience({
           <motion.form
             key="form"
             onSubmit={submit}
+            onInvalidCapture={reportInvalid}
+            onChangeCapture={startRsvp}
+            onClickCapture={event => {
+              if ((event.target as Element).closest("input, select, textarea, summary")) startRsvp();
+            }}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import pg from "pg";
+import { checkDatabaseTarget } from "./database-target.mjs";
 
 const [environment, flag, baseline, ...extra] = process.argv.slice(2);
 if (
@@ -30,17 +31,7 @@ const client = new pg.Client({ connectionString: process.env[variable], connecti
 try {
   await client.connect();
   await client.query("BEGIN");
-  const { rows: [target] } = await client.query(`
-    SELECT current_database() AS db, current_setting('neon.project_id', true) AS project,
-           current_setting('neon.branch_id', true) AS branch
-  `);
-  const isProduction =
-    target.project === "quiet-waterfall-79162856" &&
-    target.branch === "br-fragrant-lake-be7ise18" &&
-    target.db === "neondb";
-  if (production !== isProduction) {
-    throw new Error("Connected database does not match the selected environment.");
-  }
+  const target = await checkDatabaseTarget(client, environment);
   console.log(`Migrating ${environment}: ${target.branch ?? "local"}/${target.db}`);
 
   await client.query("SET LOCAL lock_timeout = '15s'");

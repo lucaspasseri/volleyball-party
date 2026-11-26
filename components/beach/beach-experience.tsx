@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Check, MapPin, Sticker, UsersRound } from "lucide-react";
 import { saveBeachSticker } from "@/app/actions/beach";
+import { getAnalyticsPreference, trackEvent } from "@/lib/analytics/client";
+import { playgroundScene } from "@/lib/analytics/events";
+import { stickerProperties } from "@/lib/analytics/stickers";
 import {
   feet,
   placementAt,
@@ -54,6 +57,7 @@ export function BeachExperience({
   const count = rows.filter((r) => r.shared).length;
   const others = rows.filter((row) => !row.mine).map(feet);
   function pick(sticker_id: SceneStickerId, character?: Character) {
+    trackEvent("sticker_selected", stickerProperties(sticker_id));
     const zone_id = active ?? own?.zone_id ?? sceneSticker(sticker_id).zone;
     const previous = draft ?? own;
     const point = previous
@@ -84,11 +88,20 @@ export function BeachExperience({
   }
   async function save() {
     if (!draft || pending) return;
+    const measure = getAnalyticsPreference() === "allow";
     setPending(true);
     try {
       const result = await saveBeachSticker(draft, confirmed);
       setMessage(result.message);
       if (result.ok) {
+        const measurement = measure && result.measurement;
+        if (measurement) {
+          const { properties, placed, previous } = measurement;
+          if (placed) trackEvent("sticker_placed", properties);
+          if (previous && (previous.x !== properties.x || previous.y !== properties.y)) {
+            trackEvent("sticker_repositioned", { ...properties, previousX: previous.x, previousY: previous.y });
+          }
+        }
         setDraft(null);
         setSettled(true);
       }
@@ -114,7 +127,10 @@ export function BeachExperience({
         <button
           className="beach-album-button"
           disabled={pending}
-          onClick={() => setAlbum(true)}
+          onClick={() => {
+            trackEvent("sticker_picker_opened", { scene: playgroundScene });
+            setAlbum(true);
+          }}
         >
           <Sticker size={18} />
           {canEdit

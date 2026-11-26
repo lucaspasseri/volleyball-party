@@ -18,9 +18,11 @@ export default defineConfig({
     command: "npm run dev -- --port 3100",
     env: {
       RSVP_TEST_DIST_DIR: ".next-landing-test",
+      SITE_URL: "http://127.0.0.1:3100",
       DATABASE_URL: "",
       NEON_AUTH_BASE_URL: "",
       NEON_AUTH_COOKIE_SECRET: "",
+      ANALYTICS_RSVP_SECRET: "",
     },
     url: "http://127.0.0.1:3100",
     reuseExistingServer: false,

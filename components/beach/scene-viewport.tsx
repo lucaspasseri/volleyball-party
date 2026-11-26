@@ -40,6 +40,9 @@ import { artPoint, beachArt, beachAspect } from "@/lib/beach-art";
 import { sceneSticker } from "@/lib/characters";
 import { StickerArt } from "./sticker-art";
 import foreground from "@/lib/beach-foreground.json";
+import { trackEvent } from "@/lib/analytics/client";
+import { playgroundScene } from "@/lib/analytics/events";
+import { useExposure } from "@/lib/analytics/exposure";
 import {
   depthOrder,
   stickerProfile,
@@ -58,6 +61,9 @@ const icons = {
   calcadao: Footprints,
 };
 export type CameraTarget = { point: Point };
+function trackPlaygroundView() {
+  trackEvent("playground_viewed", { scene: playgroundScene });
+}
 type Props = {
   rows: SceneRow[];
   draft: Placement | null;
@@ -82,6 +88,7 @@ export function SceneViewport({
 }: Props) {
   const stage = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
+  useExposure(viewport, trackPlaygroundView);
   const [zoom, setZoom] = useState(1);
   const [guestId, setGuestId] = useState<string | null>(null);
   const [artState, setArtState] = useState<"loading" | "ready" | "error">(

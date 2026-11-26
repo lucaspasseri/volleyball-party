@@ -1,5 +1,7 @@
 import sharp from "sharp";
+import type { NextRequest } from "next/server";
 import { z } from "zod";
+import { addStickerRemovalHeader } from "@/lib/analytics/sticker-server";
 import { getGuest } from "@/lib/auth/server";
 import { siteOrigin } from "@/lib/site-origin";
 import { queryValue } from "@/lib/db";
@@ -12,7 +14,7 @@ import {
 function failure(message: string, status: number) {
   return Response.json({ message }, { status });
 }
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   if (request.headers.get("origin") !== siteOrigin())
     return new Response(null, { status: 403 });
   try {
@@ -36,13 +38,15 @@ export async function POST(request: Request) {
         : await readPhotoBody(request);
     const { width, height } = await sharp(image).metadata();
     const aspect = width / height;
-    const id = await queryValue(
-      "select pesca.store_character_photo($1,$2,$3,$4) as value",
+    const result = await queryValue(
+      "select pesca.store_character_photo_with_placement($1,$2,$3,$4) as value",
       [guest.id, image, aspect, previous],
     );
-    return id
-      ? Response.json({ photoId: id, aspect })
-      : failure("Sua foto mudou. Recarregue a página e tente novamente.", 409);
+    if (!result) return failure("Sua foto mudou. Recarregue a página e tente novamente.", 409);
+    const { photoId } = z.object({ photoId: z.uuid() }).parse(result);
+    const headers = new Headers({ "Cache-Control": "private, no-store" });
+    addStickerRemovalHeader(headers, request, result);
+    return Response.json({ photoId, aspect }, { headers });
   } catch (error) {
     return error instanceof PhotoInputError
       ? failure(error.message, 400)

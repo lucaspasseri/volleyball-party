@@ -6,6 +6,7 @@ update pesca.invitation_settings set code_hash = extensions.crypt('sol-secreto',
 set local role pesca_untrusted;
 do $$ begin
   begin perform pesca.public_attendance(); raise exception 'Untrusted role called function'; exception when insufficient_privilege then null; end;
+  begin perform pesca.public_attendance_summary(); raise exception 'Untrusted role read summary'; exception when insufficient_privilege then null; end;
   begin perform * from pesca.rsvps; raise exception 'Anon read allowed'; exception when insufficient_privilege then null; end;
   begin perform pesca.save_rsvp(null,'{}', ''); raise exception 'Anon write allowed'; exception when insufficient_privilege then null; end;
 end $$;
@@ -25,6 +26,7 @@ do $$ declare result jsonb; data jsonb := '{"full_name":"Maria Silva","attendanc
   if result->'rsvp'->>'guest_id' <> current_setting('pesca.test_subject') then raise exception 'Forged ownership'; end if;
   if pesca.guest_response('guest-a')->'rsvp'->>'id' <> first_id then raise exception 'Duplicate RSVP'; end if;
   if pesca.public_attendance()->>'going' <> '1' or pesca.public_attendance()->>'companions' <> '2' then raise exception 'Counts incorrect'; end if;
+  if pesca.public_attendance_summary() <> '{"going":1,"maybe":0,"companions":2}'::jsonb then raise exception 'Summary did not contain counts alone'; end if;
   if pesca.public_attendance()->'guests'->0 <> '{"display_name":"Maria","avatar_url":null}'::jsonb then raise exception 'Private fields leaked'; end if;
   result := pesca.save_rsvp(current_setting('pesca.test_subject'), data || '{"attendance_status":"maybe"}', '');
   if pesca.public_attendance()->>'going' <> '0' or pesca.public_attendance()->>'maybe' <> '1' or jsonb_array_length(pesca.public_attendance()->'guests') <> 0 then raise exception 'Maybe left public'; end if;

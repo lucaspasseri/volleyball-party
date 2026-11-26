@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { RsvpFailureCategory } from "./analytics/events";
 
 export const attendanceOptions = [
   { value: "going", label: "Vou", emoji: "☀️" },
@@ -67,10 +68,13 @@ export const profileSchema = z.object({
   display_name: z.string(),
   avatar_url: z.string().nullable(),
 });
-export const publicAttendanceSchema = z.object({
+export const attendanceSummarySchema = z.object({
   going: z.number().int().nonnegative(),
   maybe: z.number().int().nonnegative(),
   companions: z.number().int().nonnegative(),
+});
+export type AttendanceSummary = z.infer<typeof attendanceSummarySchema>;
+export const publicAttendanceSchema = attendanceSummarySchema.extend({
   guests: z.array(
     z.object({ display_name: z.string(), avatar_url: z.string().nullable() }),
   ),
@@ -107,7 +111,6 @@ export type RsvpView = {
   user: { name: string; avatarUrl: string | null } | null;
   rsvp: SavedRsvp | null;
   profile: z.infer<typeof profileSchema> | null;
-  attendance: PublicAttendance | null;
   inviteRequired: boolean;
   organizer: boolean;
   error?: string;
@@ -115,6 +118,7 @@ export type RsvpView = {
 export type MutationResult = {
   ok: boolean;
   message: string;
+  failureCategory?: RsvpFailureCategory;
   fieldErrors?: Record<string, string[]>;
   rsvp?: SavedRsvp;
 };

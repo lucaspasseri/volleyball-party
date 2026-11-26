@@ -2,6 +2,8 @@
 
 import { useRef, useState } from "react";
 import { Camera, Check, SlidersHorizontal, Upload } from "lucide-react";
+import { getAnalyticsPreference, trackEvent } from "@/lib/analytics/client";
+import { playgroundScene } from "@/lib/analytics/events";
 import {
   characterIds,
   maxPhotoBytes,
@@ -62,6 +64,7 @@ export default function CharacterPicker({
       setMessage("Escolha uma imagem de até 5 MB.");
       return;
     }
+    const measure = getAnalyticsPreference() === "allow";
     setBusy(true);
     try {
       const res =
@@ -81,6 +84,15 @@ export default function CharacterPicker({
           data.message ?? "Não foi possível alterar a foto. Tente novamente.",
         );
         return;
+      }
+      const removed = measure && res.headers.get("X-Removed-Sticker");
+      if (removed) {
+        trackEvent("sticker_removed", {
+          scene: playgroundScene,
+          stickerId: "personalized",
+          collectionId: "personalized",
+          ...(removed === "personalized" ? {} : { placementId: removed }),
+        });
       }
       onPhotoChange(action === "remove" ? null : await res.json());
       setChanging(false);

@@ -2,20 +2,32 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Menu, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Volleyball } from "@/components/illustrations/beach";
+import { getAnalyticsPreference, trackEvent } from "@/lib/analytics/client";
+import type { InvitationSection } from "@/lib/analytics/events";
+import { currentInvitationSection, useInvitationExposure } from "@/lib/analytics/exposure";
 
 const links = [
   ["quando", "Quando"],
   ["onde", "Onde"],
   ["como", "Como"],
   ["expectativas", "Expectativas"],
-];
+] as const;
+const mobileLinks = [...links, ["presenca", "Confirmar presença"]] as const;
 
 export function Navigation() {
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const reducedMotion = useReducedMotion();
+  useInvitationExposure();
+  function navigate(event: MouseEvent<HTMLAnchorElement>, target: InvitationSection, source: "brand" | "desktop" | "mobile" | "cta") {
+    setOpen(false);
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (getAnalyticsPreference() !== "allow") return;
+    const currentSection = currentInvitationSection();
+    trackEvent("navigation_clicked", currentSection ? { source, currentSection } : { source }, target);
+  }
   useEffect(() => {
     // Let the browser track a fresh fragment through initial layout changes.
     // Enable smooth scrolling when the visitor starts navigating.
@@ -50,7 +62,7 @@ export function Navigation() {
           href="#inicio"
           className="brand"
           aria-label="Vôlei do Pesca, início"
-          onClick={() => setOpen(false)}
+          onClick={event => navigate(event, "inicio", "brand")}
         >
           <Volleyball />
           <span>
@@ -60,7 +72,7 @@ export function Navigation() {
         </a>
         <nav className="desktop-nav" aria-label="Navegação principal">
           {links.map(([id, label]) => (
-            <a key={id} href={`#${id}`}>
+            <a key={id} href={`#${id}`} onClick={event => navigate(event, id, "desktop")}>
               {label}
             </a>
           ))}
@@ -68,7 +80,7 @@ export function Navigation() {
         <a
           href="#presenca"
           className="button button-small nav-cta"
-          onClick={() => setOpen(false)}
+          onClick={event => navigate(event, "presenca", "cta")}
         >
           Eu vou! <span aria-hidden="true">✳</span>
         </a>
@@ -94,9 +106,9 @@ export function Navigation() {
             exit={{ height: 0, opacity: 0 }}
             transition={reducedMotion ? { duration: 0 } : undefined}
           >
-            {[...links, ["presenca", "Confirmar presença"]].map(
+            {mobileLinks.map(
               ([id, label]) => (
-                <a key={id} href={`#${id}`} onClick={() => setOpen(false)}>
+                <a key={id} href={`#${id}`} onClick={event => navigate(event, id, "mobile")}>
                   {label}
                 </a>
               ),

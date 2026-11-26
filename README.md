@@ -10,7 +10,7 @@ On January 7, 2027, Pesca turns 36 with two volleyball courts on Rio’s Praia d
 
 **“Vou”, “Talvez”, “Não vou.”** Guests enter with Google, return to the invitation, and choose their answer. They can edit their name, add up to five companions, choose what to bring, and leave Pesca a private message. Saving **Vou** opens a shortcut to choose their place on the beach.
 
-The answer starts private. Guests can share their first name and sticker, then separately opt into showing their Google picture in the attendance list. Confirmed guests count toward the total even when they keep their name private. Returning with the same account opens their saved answer for editing. Field validation and save feedback let them correct a mistake or retry with their entries still in the form.
+The answer starts private. Guests can share their first name and sticker, then separately opt into showing their Google picture in the attendance list. The invitation shows the confirmed guest count up front, including private responses. Anyone can open the list to see guests who chose to share, and the RSVP form is always available independently. Returning with the same account opens the saved answer for editing. Field validation and save feedback let guests correct a mistake or retry with their entries still in the form.
 
 ![A synthetic guest signs in, enters a name, chooses visibility and receives an attendance confirmation](docs/media/rsvp.gif)
 
@@ -97,10 +97,11 @@ Open [localhost:3000](http://localhost:3000). With the database and auth values 
 
 | Variable | Local value or purpose |
 | --- | --- |
-| `SITE_URL` | `http://localhost:3000`. Used for sharing metadata, OAuth return URLs and photo origin checks. |
+| `SITE_URL` | `http://localhost:3000`. Used for sharing metadata, OAuth return URLs, photo uploads and analytics origin checks. |
 | `DATABASE_URL` | Pooled connection for `pesca_runtime` on the chosen Neon branch. Use a URL-encoded password and `sslmode=verify-full`. |
 | `NEON_AUTH_BASE_URL` | Full Managed Better Auth URL for the same branch, including its path. |
 | `NEON_AUTH_COOKIE_SECRET` | Stable server secret. Generate one with `openssl rand -base64 32`. |
+| `ANALYTICS_RSVP_SECRET` | Stable, separate server secret per environment. Generate one with `openssl rand -hex 32`. |
 
 Event details live in `lib/event.ts`. The section components are in `components/sections/`, the interactive beach in `components/beach/`, and the request handlers in `app/actions/` and `app/api/`. [Event configuration](lib/event.ts)
 
@@ -119,9 +120,11 @@ Install the browser once with `npx playwright install chromium`. For the databas
 
 ## Migrations and deployment
 
+The analytics roadmap documents opt-in metrics, event definitions, the analytics migration and retention commands. [Analytics roadmap and operator guide](docs/ANALYTICS.md)
+
 The numbered SQL files in `db/` are the migration history. Append the next numbered file when the schema changes. The runner takes a transaction lock, checks the target database and records SHA-256 checksums. Replaying an up-to-date database leaves existing responses and placements in place. A pre-history installation needs a schema and initialization-data comparison against a clean database before using `--baseline NNN_name.sql`. [Migration runner](scripts/migrate.mjs)
 
-For Netlify, build from the repository root with `npm run build`, use the Next.js output in `.next`, and supply the four application variables above to the build and server runtime. Set `SITE_URL` to the custom HTTPS origin and register that origin in Neon Auth. Netlify’s Next.js adapter serves the dynamic routes and Server Actions. The repository leaves site-specific hosting settings in Netlify. [Netlify’s Next.js guide](https://docs.netlify.com/build/frameworks/framework-setup-guides/nextjs/overview/)
+For Netlify, build from the repository root with `npm run build`, use the Next.js output in `.next`, and supply the application variables above to the build and server runtime. Set production `SITE_URL` to `https://volleyball-party.paxeri.dev`. The production Netlify alias redirects to that canonical origin. Give each hosted preview its own exact HTTPS origin and development database credentials. Register the corresponding origin in Neon Auth for each environment that uses sign-in. Netlify’s Next.js adapter serves the dynamic routes and Server Actions. [Netlify settings](netlify.toml) · [Netlify’s Next.js guide](https://docs.netlify.com/build/frameworks/framework-setup-guides/nextjs/overview/)
 
 When a release needs new SQL, validate it in development first. An operator applies `npm run db:migrate:production` using `ADMIN_DATABASE_URL` from an administrative shell or ignored `.env.admin` file before deploying the dependent code. Keep this direct owner connection separate from the Netlify runtime role. The application build runs independently of migrations. [Hosted verification guide (Português)](docs/RSVP.md#verificação-no-ambiente-hospedado)
 

@@ -20,6 +20,8 @@ const collections = {
 } as const;
 
 type CollectionId = keyof typeof collections;
+type TributeCollectionId = keyof typeof tributeCollections;
+type StickerCollectionId = CollectionId | TributeCollectionId;
 type CategoryId = (typeof collections)[CollectionId]["categories"][number];
 
 const categoryNames: Record<CategoryId, string> = {
@@ -220,7 +222,7 @@ export const stickerIds = Object.keys(stickers) as StickerId[];
 
 type StickerGroup = { name: string; ids: StickerId[] };
 type StickerCollection = StickerGroup & {
-  id: string;
+  id: StickerCollectionId;
   groups: StickerGroup[];
   showAll: boolean;
 };
@@ -241,9 +243,9 @@ const originalCollections: StickerCollection[] = (
 
 export const stickerCollections: StickerCollection[] = [
   ...originalCollections,
-  ...Object.entries(tributeCollections).map(([id, name]) => ({
+  ...(Object.keys(tributeCollections) as TributeCollectionId[]).map(id => ({
     id,
-    name,
+    name: tributeCollections[id],
     ids: tributeIds.filter((sticker) => tributes[sticker].category === id),
     groups: [],
     showAll: false,

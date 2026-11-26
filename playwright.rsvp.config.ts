@@ -33,6 +33,7 @@ export default defineConfig({
         NEON_AUTH_BASE_URL: "http://127.0.0.1:54326/test/auth",
         NEON_AUTH_COOKIE_SECRET: "test-cookie-secret-only-for-playwright",
         SITE_URL: "http://localhost:3101",
+        ANALYTICS_RSVP_SECRET: "42".repeat(32),
       },
     },
   ],

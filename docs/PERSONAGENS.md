@@ -34,7 +34,7 @@ Para acrescentar uma pose, exporte o WebP com a abertura transparente, acrescent
 
 A migração 005 cria `pesca.character_photos` e estende `sticker_placements` com uma referência de foto e o enquadramento. A chave estrangeira composta vincula a foto ao próprio dono. O identificador público é aleatório. A leitura pública retorna primeiro nome e composição e verifica o RSVP ao servir os bytes. O servidor e o banco validam a pose e os limites dos controles. O endpoint antigo continua lendo as figurinhas convencionais durante a atualização do aplicativo. [Migração](../db/005_personal_characters.sql)
 
-O ambiente usa as mesmas quatro variáveis do convite, a origem exata de `SITE_URL` e o callback Google já registrado no Neon. O processamento da imagem exige o runtime Node.js com o pacote Sharp da plataforma. O PostgreSQL armazena a imagem. A hospedagem precisa encaminhar o corpo do upload e a resposta privada sem cache. O fluxo não requer bucket, chave de IA ou mudança de escopo OAuth.
+O ambiente usa a configuração do convite, a origem exata de `SITE_URL` e o callback Google já registrado no Neon. O processamento da imagem exige o runtime Node.js com o pacote Sharp da plataforma. O PostgreSQL armazena a imagem. A hospedagem precisa encaminhar o corpo do upload e a resposta privada sem cache. O fluxo não requer bucket, chave de IA ou mudança de escopo OAuth.
 
 Use `npm run db:migrate:dev` na branch de desenvolvimento e `npm run db:migrate:production` para o destino de produção. O executor verifica o destino e o histórico dentro de uma transação. O álbum faz parte da página principal servida por `npm run dev` e pela combinação `npm run build` e `npm start`. [Configuração e publicação](../README.md#migrations-and-deployment)
 

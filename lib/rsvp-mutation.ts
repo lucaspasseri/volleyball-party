@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { RsvpFailureCategory } from "./analytics/events";
 import {
   rsvpInputSchema,
   safeAvatarUrl,
@@ -24,12 +25,14 @@ export async function persistRsvp(
     if (!user)
       return {
         ok: false,
+        failureCategory: "session_expired",
         message: "Sua sessão terminou. Entre com Google de novo para salvar.",
       };
     const parsed = rsvpInputSchema.safeParse(input);
     if (!parsed.success)
       return {
         ok: false,
+        failureCategory: "validation",
         message: "Confira os campos destacados e tente de novo.",
         fieldErrors: z.flattenError(parsed.error).fieldErrors,
       };
@@ -50,22 +53,22 @@ export async function persistRsvp(
     if (!response.success)
       return {
         ok: false,
+        failureCategory: "unavailable",
         message: "Não foi possível verificar a confirmação. Tente de novo.",
       };
     if (!response.data.ok || !response.data.rsvp) {
-      const messages: Record<string, string> = {
-        rate_limited:
-          "Muitas tentativas em pouco tempo. Espere um minuto e tente de novo.",
-        invite_required: "Confira o código que veio com seu convite.",
-        invalid_input: "Confira os campos do formulário e tente de novo.",
-        unauthenticated:
-          "Sua sessão terminou. Entre com Google de novo para salvar.",
-      };
+      const failures = new Map<string, [RsvpFailureCategory, string]>([
+        ["rate_limited", ["rate_limited", "Muitas tentativas em pouco tempo. Espere um minuto e tente de novo."]],
+        ["invite_required", ["invite_required", "Confira o código que veio com seu convite."]],
+        ["invalid_input", ["validation", "Confira os campos do formulário e tente de novo."]],
+        ["unauthenticated", ["session_expired", "Sua sessão terminou. Entre com Google de novo para salvar."]],
+      ]);
+      const [failureCategory, message] = failures.get(response.data.code ?? "") ??
+        ["unavailable", "Não conseguimos salvar sua resposta. Tente de novo."];
       return {
         ok: false,
-        message:
-          messages[response.data.code ?? ""] ??
-          "Não conseguimos salvar sua resposta. Tente de novo.",
+        failureCategory,
+        message,
       };
     }
     return {
@@ -77,6 +80,7 @@ export async function persistRsvp(
   } catch {
     return {
       ok: false,
+      failureCategory: "unavailable",
       message:
         "Não conseguimos salvar agora. Seus campos continuam aqui; tente de novo.",
     };

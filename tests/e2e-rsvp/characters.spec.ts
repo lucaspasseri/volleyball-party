@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { ANALYTICS_PREFERENCE_COOKIE } from "../../lib/analytics/identity";
 
 const mock = "http://127.0.0.1:54326";
 const origin = "http://localhost:3101";
@@ -32,6 +33,7 @@ test("two guests customize, publish, revisit and withdraw their characters from 
 }, info) => {
   await request.post(mock + "/__reset");
   await request.post(mock + "/__control", { data: { populateBeach: true } });
+  await page.context().addCookies([{ name: ANALYTICS_PREFERENCE_COOKIE, value: "allow", url: origin }]);
   await enterAlbum(page);
   const album = page.getByRole("dialog");
   const screenshot = {
@@ -115,6 +117,14 @@ test("two guests customize, publish, revisit and withdraw their characters from 
     .check();
   await save.click();
   await expect(page.locator(".beach-feedback")).toHaveText("Lugar guardado!");
+  const measurements = async (name: string) => {
+    const rows = await (await request.get(mock + "/__analytics")).json();
+    return rows.filter((row: { name: string }) => row.name === name).map((row: { properties: unknown }) => row.properties);
+  };
+  await expect.poll(() => measurements("sticker_placed")).toMatchObject([{
+    scene: "copacabana-v1", stickerId: "personalized", collectionId: "personalized", placementId: expect.any(String),
+  }]);
+  const [placed] = await measurements("sticker_placed");
   const second = await browser.newPage({
     baseURL: origin,
     viewport: page.viewportSize(),
@@ -168,6 +178,9 @@ test("two guests customize, publish, revisit and withdraw their characters from 
     await album.getByRole("button", { name: "Remover minha foto" }).click();
     await album.getByRole("button", { name: "Confirmar remoção" }).click();
     await expect(album.getByRole("status")).toContainText("removidos");
+    await expect.poll(() => measurements("sticker_removed")).toEqual([{
+      scene: "copacabana-v1", stickerId: "personalized", collectionId: "personalized", placementId: placed.placementId,
+    }]);
     expect((await request.get(origin + photo)).status()).toBe(404);
     await second.reload();
     await expect(
