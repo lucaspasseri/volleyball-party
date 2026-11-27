@@ -20,8 +20,7 @@ export default async function SpatialPage({ searchParams }: { searchParams: Prom
   let result;
   try {
     result = await getSpatialReport(params.filters);
-  } catch (error) {
-    console.error("Falha ao carregar a análise espacial.", error instanceof Error ? error.name : undefined);
+  } catch {
     return (
       <div className={styles.placeholder}>
         <h1>Análise espacial da praia</h1>

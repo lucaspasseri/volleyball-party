@@ -90,6 +90,51 @@ test("browser requires opt-in, deduplicates submissions and respects withdrawal 
   await second.close();
 });
 
+test("a lost response retries the same event IDs and keeps the invitation usable", async ({ page, request }) => {
+  let sent: { events: { id: string; name: string }[] } | undefined;
+  let counts: { committed: unknown; replay?: unknown; expected: number } | undefined;
+  await page.route(`**${endpoint}`, async route => {
+    const payload: NonNullable<typeof sent> = route.request().postDataJSON();
+    if (!sent && payload.events.some(event => event.name === "page_viewed")) {
+      sent = payload;
+      const response = await route.fetch();
+      counts = { committed: await response.json(), expected: payload.events.length };
+      await route.fulfill({ status: 503, json: { error: "unavailable" } });
+    } else if (counts && JSON.stringify(payload) === JSON.stringify(sent)) {
+      const response = await route.fetch();
+      counts.replay = await response.json();
+      await route.fulfill({ response });
+    } else {
+      await route.continue();
+    }
+  });
+  await page.goto("/");
+  await allowMetrics(page);
+  await expect(page.getByText("Métricas ativadas.")).toBeVisible();
+  await expect.poll(() => counts?.replay).toEqual({ inserted: 0, duplicates: expect.any(Number) });
+  expect(counts?.committed).toEqual({ inserted: counts?.expected, duplicates: 0 });
+  expect(counts?.replay).toEqual({ inserted: 0, duplicates: counts?.expected });
+  expect(await events(request, "page_viewed")).toHaveLength(1);
+});
+
+test("withdrawing consent drops a rate-limited batch before its retry", async ({ page, request }) => {
+  await page.clock.install();
+  const batches: string[] = [];
+  await page.route(`**${endpoint}`, async route => {
+    batches.push(route.request().postData() ?? "");
+    await route.fulfill({ status: 429, headers: { "Retry-After": "3" }, json: { error: "rate_limit" } });
+  });
+  await page.goto("/");
+  await allowMetrics(page);
+  const limited = page.waitForResponse(response => response.url().endsWith(endpoint) && response.status() === 429);
+  await page.clock.runFor(900);
+  await limited;
+  await page.getByRole("button", { name: "Não permitir métricas" }).click();
+  await page.clock.runFor(10_000);
+  expect(batches).toHaveLength(1);
+  expect(await events(request)).toHaveLength(0);
+});
+
 test("visible activity is sampled and time in a hidden tab is excluded", async ({ page, request }) => {
   await page.clock.install();
   await page.goto("/");

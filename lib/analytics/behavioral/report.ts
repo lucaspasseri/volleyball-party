@@ -1,5 +1,5 @@
 import { invitationSections } from "../events";
-import { definesRsvpOutcome, type BehavioralFilters, type Segment } from "./filters";
+import { definesRsvpOutcome, type BehavioralFilters } from "./filters";
 import { reportFunnels } from "./funnels";
 import { reportJourneys } from "./journeys";
 import {
@@ -20,10 +20,17 @@ function returningVisitors(rows: ObservedSession[]) {
   return { visitors: visitorCount, returning: returningCount, returningRate: ratio(returningCount, visitorCount) };
 }
 
+function conversionMetrics(rows: ObservedSession[]) {
+  const eligible = rows.filter(row => row.events.some(event => event.name !== "rsvp_completed"));
+  const denominator = groupCount(rows, eligible);
+  const converted = denominator.state === "ok" ? groupCount(eligible, eligible.filter(withConversion)) : denominator;
+  return { converted, conversionEligible: denominator, conversionRate: ratio(converted, denominator) };
+}
+
 function overview(rows: ObservedSession[], outcomeFiltered: boolean) {
   const count = value(rows.length);
   const engaged = groupCount(rows, rows.filter(row => row.summary.engaged));
-  const converted = groupCount(rows, rows.filter(withConversion));
+  const conversion = conversionMetrics(rows);
   const attendanceKnown = rows.filter(row => row.converted && row.converted.attendance !== null);
   const attendance = attendanceKnown.length
     ? groupCount(attendanceKnown, attendanceKnown.filter(row => row.converted?.attendance === true))
@@ -34,7 +41,8 @@ function overview(rows: ObservedSession[], outcomeFiltered: boolean) {
   const sections = protectedQuantiles(rows, rows, row => row.summary.viewed.size, true);
   return {
     sessions: count, ...returningVisitors(rows),
-    engaged, engagementRate: ratio(engaged, count), converted, conversionRate: outcomeFiltered ? unavailable : ratio(converted, count),
+    engaged, engagementRate: ratio(engaged, count), ...conversion,
+    conversionRate: outcomeFiltered ? unavailable : conversion.conversionRate,
     attending: safeSplit(rows.filter(withConversion), attendanceKnown) ? attendance : suppressed,
     attendanceObserved: groupCount(rows.filter(withConversion), attendanceKnown),
     expired: groupCount(rows, rows.filter(row => row.expired)),
@@ -101,13 +109,14 @@ function compare(rows: ObservedSession[], filters: BehavioralFilters) {
     const outcome = definesRsvpOutcome(segment);
     const converted = group.filter(withConversion);
     const pre = phase(group, "before");
+    const conversion = conversionMetrics(group);
     return {
       segment, status: permitted ? "ok" as const : "suppressed" as const,
       data: permitted ? {
         sessions: value(group.length), visitors: value(visitors(group)),
         returningRate: returningVisitors(group).returningRate,
-        conversionRate: outcome ? unavailable : ratio(groupCount(group, converted), value(group.length)),
-        converted: outcome ? unavailable : groupCount(group, converted),
+        conversionRate: outcome ? unavailable : conversion.conversionRate,
+        converted: outcome ? unavailable : conversion.converted,
         playground: ratio(groupCount(group, group.filter(row => row.before.playground > 0)), value(group.length)),
         ...pre,
         after: outcome && safeSplit(group, converted) && converted.length ? phase(converted, "after") : null,

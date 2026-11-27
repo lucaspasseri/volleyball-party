@@ -1,8 +1,6 @@
 # Analytics metric dictionary
 
-The behavioral dashboard has its own [metrics glossary](ANALYTICS-BEHAVIORAL.md#metrics-glossary).
-
-The spatial dashboard has its own metric dictionary for placement history, move destinations, latest observations and zone transitions. [Spatial metric dictionary](ANALYTICS-SPATIAL.md#metric-definitions)
+This catalog indexes the metric definitions for all three dashboards. The [behavioral glossary](ANALYTICS-BEHAVIORAL.md#metrics-glossary) covers elapsed session time, active engagement, sections, interactions, closed funnels and journey transitions. The [spatial metric dictionary](ANALYTICS-SPATIAL.md#metric-definitions) covers placement history, move destinations, latest observations, cells, density and zone transitions.
 
 The filters at `/admin/analytics` apply to the complete report. The date range includes both selected calendar dates in `America/Sao_Paulo`. PostgreSQL uses the half-open interval from local midnight on the first date up to local midnight after the last date. Analytics uses `occurred_at`. A session enters the cohort with any retained event in that window, including activity without a page view. The section filter keeps all in-range events from sessions with an in-range `section_viewed` for that section. Saved RSVPs use dates alone.
 
@@ -14,16 +12,16 @@ The default period includes the last seven local days through today. Daily repor
 | --- | --- | --- |
 | Page views | Count `page_viewed` events. | An observed open or reload can generate a view. Some sessions have only other events. |
 | Tracked visitors | Count distinct `visitor_id` values among cohort events. | A consenting browser ID can expire, change or be reset. One person may have multiple IDs. |
-| Tracked sessions | Count distinct `session_id` values among cohort events. | Measures sessions with an event in the interval, including sessions started earlier. The browser's default inactivity threshold is 30 minutes. |
+| Tracked sessions | Count distinct browser/session ID pairs among cohort events. | Measures sessions with an event in the interval, including sessions started earlier. The browser's default inactivity threshold is 30 minutes. |
 | Returning tracked visitors | Count visitors with at least two distinct observed sessions in the cohort. | An earlier session outside the period or section cohort does not contribute. |
-| Average active session duration | Sum `session_activity.activeSeconds` and divide by the number of sessions with at least one such sample. | The panel shows sampled and total sessions. Browser focus, delivery, multiple tabs and partial sessions affect the estimate. A session without samples does not imply zero active time. |
-| Tracked RSVP completions | Count `rsvp_completed` events. | The server emits this after a consenting successful save. A later edit can be the first observed completion. Event delivery, retention and key changes affect coverage and deduplication. |
-| Tracked RSVP conversion | Visitors with at least one `rsvp_completed` event divided by all tracked visitors. | Counts distinct browser IDs in the numerator. It describes the tracked cohort and includes any saved attendance status. |
+| Average active session duration | Reconstruct v1 samples as trailing whole-second intervals, union with observed v2 intervals per session, then floor the total seconds and divide by sessions with a sample. | The panel shows sampled and total sessions. Browser focus, delivery and partial sessions affect the estimate. In-range sample endpoints select the available intervals. A session without samples does not imply zero active time. |
+| Tracked RSVP completions | Count `rsvp_completed` events. | The server records at most one completion per RSVP and stable key in the retained data, based on the first successfully attributed consented save. A later edit can be the first observed completion. Event delivery, retention and key changes affect coverage and deduplication. |
+| Tracked RSVP conversion | Visitors with a `rsvp_completed` and another browser event in the cohort divided by visitors with a browser event in the cohort. | Both populations count distinct browser IDs. A completion-only browser contributes to the raw completion total. Any saved attendance status qualifies. Edits and changes to not going do not create or reverse a retained completion. |
 | Saved RSVPs | Count currently stored RSVP rows whose original `created_at` is in the range. | Covers all attendance statuses and hidden rows regardless of analytics consent. Edits keep the original creation date. Deleted records are absent. This total and tracked completions have different dates and coverage. |
 | Guest list reveal rate | Visitors with both `confirmation_list_viewed` and `confirmation_list_revealed` divided by visitors with `confirmation_list_viewed`. | Cohort overlap permits different sessions and either order. A reveal without observed exposure contributes to reveal counts. |
 | Playground participation rate | Visitors with both `playground_viewed` and a sticker selection, placement, reposition or removal divided by visitors with `playground_viewed`. | Cohort overlap permits different sessions and either order. Opening the picker alone does not count. An interaction without observed exposure contributes to the interaction counts. |
 
-Counts have no denominator. Rates, durations and comparisons use “—” when the sample or denominator is missing. A displayed zero means zero events observed under that definition. Optional collection, dropped deliveries, consent selection and the rollout of individual event types affect comparisons across periods, particularly dates before behavioral tracking was deployed. Device category is unavailable in the event contract.
+Counts have no denominator. Rates, durations and comparisons use “—” when the sample or denominator is missing. A displayed zero means zero events observed under that definition. Optional collection, dropped deliveries, consent selection and the rollout of individual event types affect comparisons across periods, particularly dates before behavioral tracking was deployed. Coarse device classification is server metadata. Coverage can be missing in historical records. Browser IDs represent observed consented traffic and can cover only part of the audience.
 
 ## Time series and event distribution
 

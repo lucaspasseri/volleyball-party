@@ -7,7 +7,8 @@ import { funnels, matchFunnel } from "../lib/analytics/behavioral/funnels";
 import { stageFor, toTimeline } from "../lib/analytics/behavioral/journeys";
 import { buildBehavioralReport } from "../lib/analytics/behavioral/report";
 import { sessionize, unionActivity } from "../lib/analytics/behavioral/sessions";
-import type { BehavioralEvent, BehavioralSource } from "../lib/analytics/behavioral/source";
+import { behavioralSource, type BehavioralEvent, type BehavioralSource } from "../lib/analytics/behavioral/source";
+import { makeEvent, reliabilityCohort } from "./fixtures/analytics-reliability";
 
 const idle = 30 * 60_000;
 const event = (name: BehavioralEvent["name"], at: number, fields: Partial<BehavioralEvent> = {}): BehavioralEvent =>
@@ -115,4 +116,51 @@ test("invalid or repeated filter parameters cannot reach the aggregate query", (
     { intervalo: "hour", de: "2026-11-01", ate: "2026-11-10" },
     { de: "2026-10-01", ate: "2026-11-05" },
   ]) assert.equal(readBehavioralFilters(params).filters, null);
+});
+
+test("the fixed 10-visitor cohort counts only strictly ordered observed steps", () => {
+  const source = reliabilityCohort();
+  assert.equal(new Set(source.sessions.map(session => session.visitor)).size, 10);
+  assert.equal(source.sessions.length, 14);
+  const paths = new Map<string, { event: BehavioralEvent; canEnter: boolean }[]>();
+  for (const session of source.sessions) {
+    const events = paths.get(session.visitor) ?? [];
+    paths.set(session.visitor, events);
+    events.push(...session.events.map(event => ({ event, canEnter: true })));
+  }
+  const counts = [0, 0, 0, 0, 0];
+  for (const events of paths.values()) {
+    for (const [index, match] of matchFunnel(events, funnels.rsvp.steps, 3_600_000).steps.entries()) {
+      if (match) counts[index]++;
+    }
+  }
+  assert.deepEqual(counts, [10, 8, 6, 6, 4]);
+  assert.equal(counts[4] / counts[0], 0.4);
+  assert.equal(counts[1] / counts[0], 0.8);
+  assert.equal(counts[2] / counts[1], 0.75);
+  assert.equal((counts[4] / counts[2]).toFixed(4), "0.6667");
+
+  const filters = readBehavioralFilters({ janela: "1" }).fields;
+  const report = buildBehavioralReport(source, { ...filters, unit: "visitor" }, idle);
+  assert.equal(report.status, "ok");
+  if (report.status !== "ok") return;
+  assert.equal(report.funnels[0].steps[1].count.state, "suppressed");
+  assert.equal(report.overview.conversionRate.state, "suppressed");
+  assert.equal(buildBehavioralReport({ ...source, sessions: [] }, filters, idle).status, "empty");
+});
+
+test("compact and legacy projections preserve ordered journey events and coverage", () => {
+  const source = reliabilityCohort();
+  const wire = { ...source, sessions: source.sessions.map(session => ({
+    ...session,
+    events: session.events.map(({ name, at, ingestedAt, section, attendance, device, seconds, intervals }) =>
+      [name, at, ingestedAt, section, attendance, device, seconds, intervals]),
+  })) };
+  assert.deepEqual(behavioralSource.parse(wire), behavioralSource.parse(source));
+  wire.sessions[0].events[0][1] = Infinity;
+  assert.equal(behavioralSource.safeParse(wire).success, false);
+  const timeline = toTimeline([makeEvent("page_viewed", 0), makeEvent("section_viewed", 10, { section: "onde" }),
+    makeEvent("section_revisited", 10, { section: "inicio" }), makeEvent("section_revisited", 20, { section: "onde" })]);
+  assert.deepEqual(timeline.map(step => step.stage), ["invitation", "location", "invitation", "location"]);
+  assert.deepEqual(timeline.map(step => step.gapMs), [0, 10, 0, 10]);
 });

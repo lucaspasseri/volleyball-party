@@ -54,6 +54,23 @@ try {
     DEV_ADMIN_DATABASE_URL: url("pesca_test_owner"),
   });
   migrate();
+  const testEnv = {
+    ...process.env,
+    DEV_ADMIN_DATABASE_URL: url("pesca_test_owner"),
+    DATABASE_URL: url("pesca_runtime"),
+    PESCA_TEST_OWNER_URL: url("pesca_test_owner"),
+    ANALYTICS_RSVP_SECRET: "42".repeat(32),
+  };
+  const verify = (expectFunnels = false) => {
+    const result = run(process.execPath, ["--import", "tsx", "scripts/analytics-quality.mjs"], testEnv, "pipe");
+    const { checks } = JSON.parse(result);
+    assert.equal(checks.find(check => check.name === "event_type_and_version").status, "passed");
+    assert.equal(checks.find(check => check.name === "overview_conversion_population").status, "passed");
+    if (expectFunnels) {
+      assert.equal(checks.find(check => check.name === "behavioral_funnel_counts_and_rates").status, "passed");
+    }
+    console.log(result.trim());
+  };
   if (process.argv[2] === "--e2e") {
     child = spawn(
       process.execPath,
@@ -66,18 +83,27 @@ try {
       ],
       {
         stdio: "inherit",
-        env: {
-          ...process.env,
-          DATABASE_URL: url("pesca_runtime"),
-          PESCA_TEST_OWNER_URL: url("pesca_test_owner"),
-        },
+        env: testEnv,
       },
     );
     process.exitCode = await new Promise((resolve, reject) => {
       child.on("error", reject);
       child.on("exit", (code) => resolve(code ?? 1));
     });
-  } else {
+  } else if (process.argv[2] === "--benchmark") {
+    run(process.execPath, ["--import", "tsx", "scripts/analytics-benchmark.mjs"], testEnv);
+  } else if (process.argv[2] === "--fixtures") {
+    run("psql", [url("pesca_test_owner"), "-v", "ON_ERROR_STOP=1",
+      "-c", "insert into pesca.organizers values ('synthetic-organizer')",
+      "-f", "tests/fixtures/analytics-report.sql",
+      "-f", "tests/fixtures/analytics-spatial.sql",
+      "-f", "tests/fixtures/analytics-behavioral.sql",
+      "-c", `update pesca.analytics_events
+        set occurred_at = occurred_at + ((current_date - date '2026-11-17') - 1) * interval '1 day',
+            ingested_at = occurred_at + ((current_date - date '2026-11-17') - 1) * interval '1 day' + interval '1 second'`,
+    ]);
+    verify(true);
+  } else if (process.argv.length === 2) {
     migrate(); // Replaying a synchronized catalog must be a no-op.
     run("psql", [
       url("pesca_test_owner"),
@@ -109,6 +135,22 @@ try {
     assert.match(analytics("cleanup", "--apply"), /^Deleted 1 analytics events/);
     assert.deepEqual(JSON.parse(analytics("counts")), [{ name: "rsvp_completed", count: "1" }]);
     console.log("Analytics CLI and retention assertions passed.");
+    run(process.execPath, ["--import", "tsx", "tests/database/analytics-reliability.mjs"], testEnv);
+    verify();
+    run("psql", [url("pesca_test_owner"), "-v", "ON_ERROR_STOP=1", "-c", `
+      insert into pesca.analytics_events
+        (id, name, visitor_id, session_id, occurred_at, page_path, properties, schema_version)
+      select gen_random_uuid(), 'page_viewed', gen_random_uuid(), session_id, now(), '/', '{}', 1
+      from pesca.analytics_events where name = 'page_viewed' limit 1
+    `]);
+    const flagged = spawnSync(process.execPath, ["--import", "tsx", "scripts/analytics-quality.mjs"], {
+      env: testEnv, encoding: "utf8",
+    });
+    assert.equal(flagged.status, 2, flagged.stderr);
+    assert.equal(JSON.parse(flagged.stdout).checks.find(check => check.name === "session_ownership").affected, 1);
+    console.log("Analytics verifier integrity-failure exit code passed.");
+  } else {
+    throw new Error("Use npm run test:db, test:e2e:rsvp, analytics:fixtures or analytics:benchmark.");
   }
 } finally {
   if (started) run("pg_ctl", ["-D", cluster, "-m", "fast", "stop"]);

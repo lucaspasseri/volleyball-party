@@ -2,10 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
-import { after } from "next/server";
 import { ANALYTICS_PREFERENCE_COOKIE } from "@/lib/analytics/identity";
-import { insertRsvpCompleted } from "@/lib/analytics/persistence";
-import { createRsvpCompletedEvent } from "@/lib/analytics/rsvp";
+import { analyticsError, analyticsLog, analyticsRequestId } from "@/lib/analytics/operations";
+import { rsvpAnalyticsAttribution } from "@/lib/analytics/rsvp";
 import { getGuest } from "@/lib/auth/server";
 import { queryValue } from "@/lib/db";
 import { persistRsvp } from "@/lib/rsvp-mutation";
@@ -17,38 +16,44 @@ export async function saveRsvp(
 ): Promise<MutationResult> {
   const result = await persistRsvp(input, {
     user: getGuest,
-    save: (actor, data, code) =>
-      queryValue("select pesca.save_rsvp($1, $2::jsonb, $3) as value", [
-        actor,
-        data,
-        code,
-      ]),
+    save: async (actor, data, code) => {
+      const startedAt = performance.now();
+      const requestId = analyticsRequestId();
+      const attribution = rsvpAnalyticsAttribution(
+        (await cookies()).get(ANALYTICS_PREFERENCE_COOKIE)?.value,
+        analyticsIdentity,
+        process.env.ANALYTICS_RSVP_SECRET,
+      );
+      const saveWithoutAttribution = () => queryValue("select pesca.save_rsvp($1, $2::jsonb, $3) as value", [actor, data, code]);
+      if (attribution.status !== "ready") {
+        if (attribution.status === "missing_configuration") {
+          analyticsLog({ operation: "analytics.rsvp", outcome: attribution.status }, requestId, startedAt);
+        }
+        return saveWithoutAttribution();
+      }
+      let saved: unknown;
+      try {
+        saved = await queryValue(
+          "select pesca.save_rsvp_with_analytics($1, $2::jsonb, $3, $4, $5, $6) as value",
+          [actor, data, code, attribution.identity.visitorId, attribution.identity.sessionId, attribution.secret],
+        );
+      } catch (error) {
+        if (analyticsError(error) !== "database_configuration") throw error;
+        // A PostgreSQL configuration error rolls back the statement. Keep RSVP
+        // available during schema rollout, without replaying ambiguous writes.
+        analyticsLog({ operation: "analytics.rsvp", outcome: "missing_configuration" }, requestId, startedAt);
+        return saveWithoutAttribution();
+      }
+      if (typeof saved === "object" && saved !== null && "analytics_status" in saved) {
+        const outcome = saved.analytics_status;
+        if (outcome === "inserted" || outcome === "duplicate" || outcome === "analytics_write") {
+          analyticsLog({ operation: "analytics.rsvp", outcome }, requestId, startedAt);
+        }
+      }
+      return saved;
+    },
   });
   if (result.ok) {
-    if (result.rsvp && analyticsIdentity !== undefined) {
-      try {
-        const preference = (await cookies()).get(ANALYTICS_PREFERENCE_COOKIE)?.value;
-        const event = createRsvpCompletedEvent(
-          preference,
-          analyticsIdentity,
-          result.rsvp.id,
-          new Date(),
-          process.env.ANALYTICS_RSVP_SECRET,
-        );
-        if (event) {
-          const attendanceConfirmed = result.rsvp.attendance_status === "going";
-          after(async () => {
-            try {
-              await insertRsvpCompleted(event, attendanceConfirmed);
-            } catch {
-              console.warn("Não foi possível registrar a métrica de confirmação.");
-            }
-          });
-        }
-      } catch {
-        console.warn("Não foi possível preparar a métrica de confirmação.");
-      }
-    }
     revalidatePath("/");
     revalidatePath("/organizador");
   }

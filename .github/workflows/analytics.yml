@@ -1,0 +1,53 @@
+name: Application verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      SITE_URL: http://127.0.0.1:3100
+      DATABASE_URL: ""
+      NEON_AUTH_BASE_URL: ""
+      NEON_AUTH_COOKIE_SECRET: ""
+      ANALYTICS_RSVP_SECRET: ""
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - name: Install PostgreSQL test binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql postgresql-contrib
+          pg_config --bindir >> "$GITHUB_PATH"
+      - run: npm run test:db
+      - run: npm run analytics:fixtures
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Analytics and RSVP browser tests
+        run: npm run test:e2e:rsvp -- analytics.spec.ts dashboard.spec.ts behavioral.spec.ts spatial.spec.ts rsvp.spec.ts
+        env:
+          PLAYWRIGHT_RSVP_PRODUCTION: "1"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-test-results
+          path: |
+            test-results
+            test-results-rsvp
+          if-no-files-found: ignore

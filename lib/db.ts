@@ -10,7 +10,7 @@ export function databaseConfigured() {
 function databasePool() {
   if (pool) return pool;
   const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) throw new Error("Banco não configurado");
+  if (!connectionString) throw Object.assign(new Error("Banco não configurado"), { code: "PESCA_DB_CONFIGURATION" });
   pool = new Pool({
     connectionString,
     max: 5,
@@ -34,4 +34,27 @@ export async function queryValue(
     ...params,
   ]);
   return rows[0]?.value;
+}
+
+// Only an authenticated analytics read uses this transaction and server-side
+// timeout. A failed query releases its connection after rollback.
+export async function queryAnalyticsValue(statement: string, params: readonly unknown[] = []): Promise<unknown> {
+  const client = await databasePool().connect();
+  let discardConnection = false;
+  try {
+    await client.query("begin read only");
+    await client.query("set local statement_timeout = '5s'");
+    const { rows } = await client.query<{ value: unknown }>(statement, [...params]);
+    await client.query("commit");
+    return rows[0]?.value;
+  } catch (error) {
+    try {
+      await client.query("rollback");
+    } catch {
+      discardConnection = true;
+    }
+    throw error;
+  } finally {
+    client.release(discardConnection);
+  }
 }

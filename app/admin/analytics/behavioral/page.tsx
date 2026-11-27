@@ -22,8 +22,7 @@ export default async function BehavioralPage({ searchParams }: { searchParams: P
   let result;
   try {
     result = await getBehavioralReport(filters.filters);
-  } catch (error) {
-    console.error("Falha ao carregar a análise de comportamento.", error instanceof Error ? error.name : undefined);
+  } catch {
     return <div className={shared.placeholder}>
       <h1>Comportamento no convite</h1><p role="alert">O relatório está indisponível. Atualize a página para tentar novamente.</p>
     </div>;

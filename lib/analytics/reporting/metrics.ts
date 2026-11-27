@@ -32,7 +32,7 @@ export function calculateMetrics(report: AnalyticsReport) {
   const { overview, guestList, playground } = report;
   const listRate = ratio(guestList.exposedAndRevealed, guestList.exposed);
   const playgroundRate = ratio(playground.participants, playground.visitors);
-  const rsvpRate = ratio(overview.converted, overview.visitors);
+  const rsvpRate = ratio(overview.converted, overview.conversionVisitors);
   const unrevealed = guestList.exposed - guestList.exposedAndRevealed;
 
   return {
@@ -55,7 +55,7 @@ export function overviewCards(report: AnalyticsReport, metrics: ReturnType<typeo
     { label: "Visitantes recorrentes", value: number(overview.returning), detail: "Visitantes com duas ou mais sessões no recorte." },
     { label: "Tempo ativo médio", value: duration(metrics.activeSeconds), detail: `${number(overview.sampled)} de ${number(overview.sessions)} sessões com amostra.` },
     { label: "RSVPs rastreados", value: number(eventCounts.rsvp_completed ?? 0), detail: "Eventos de resposta salva com consentimento." },
-    { label: "Conversão de RSVP", value: percent(metrics.rsvpRate), detail: `${number(overview.converted)} de ${number(overview.visitors)} visitantes rastreados.` },
+    { label: "Conversão de RSVP", value: percent(metrics.rsvpRate), detail: `${number(overview.converted)} de ${number(overview.conversionVisitors)} navegadores com atividade no convite.` },
     { label: "Revelação da lista", value: percent(metrics.listRate), detail: `${number(guestList.exposedAndRevealed)} de ${number(guestList.exposed)} visitantes expostos.` },
     { label: "Participação na praia", value: percent(metrics.playgroundRate), detail: `${number(playground.participants)} de ${number(playground.visitors)} visitantes expostos.` },
   ];

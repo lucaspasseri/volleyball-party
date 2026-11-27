@@ -20,8 +20,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   let result;
   try {
     result = await getAnalyticsReport(params.filters);
-  } catch (error) {
-    console.error("Falha ao carregar o relatório de analytics.", error instanceof Error ? error.name : undefined);
+  } catch {
     return (
       <div className={styles.placeholder}>
         <h1>Análise do convite</h1>
@@ -60,6 +59,8 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           <Link className={styles.inlineLink} href="/admin/analytics/spatial" prefetch={false}>
             Análise espacial da praia <ArrowRight aria-hidden="true" size={15} />
           </Link>
+          <br />
+          <a className={styles.inlineLink} href="/api/analytics/health">Estado das métricas</a>
         </div>
       </div>
       <ReportFiltersForm filters={params.fields} now={now} error={params.error} />

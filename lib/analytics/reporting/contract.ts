@@ -8,7 +8,7 @@ const count = z.number().int().nonnegative();
 const eventCounts = z.partialRecord(reportEventNames, count);
 export const analyticsReportSchema = z.object({
   overview: z.object({
-    events: count, visitors: count, sessions: count, returning: count, converted: count,
+    events: count, visitors: count, sessions: count, returning: count, converted: count, conversionVisitors: count,
     sampled: count, seconds: count, savedRsvps: count,
   }),
   guestList: z.object({

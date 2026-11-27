@@ -23,6 +23,7 @@ import {
   sessionIdleMs,
   type AnalyticsPreference,
 } from "./identity";
+import { deliveryRetryDelay } from "./delivery";
 import { createSectionTracker, currentInvitationSection } from "./section-tracking";
 
 const PREFERENCE_CHANGE = "pesca-analytics-preference";
@@ -32,6 +33,10 @@ const ENGAGEMENT_IDLE_MS = 60_000;
 const SESSION_IDLE_MS = sessionIdleMs(process.env.NEXT_PUBLIC_ANALYTICS_SESSION_IDLE_MINUTES);
 const queue: BrowserEvent[] = [];
 const deliveries = new Set<AbortController>();
+type Batch = { body: string; attempt: number; expiresAt: number; retryAt: number };
+const retries: Batch[] = [];
+let consentGeneration = 0;
+let throttledUntil = 0;
 let flushTimer: number | undefined;
 let pageViewed = false;
 
@@ -136,13 +141,39 @@ function clearPendingEvents() {
   window.clearTimeout(flushTimer);
   flushTimer = undefined;
   queue.length = 0;
+  retries.length = 0;
+  throttledUntil = 0;
+  consentGeneration++;
   for (const delivery of deliveries) delivery.abort();
 }
 
 function scheduleFlush() {
-  if (flushTimer === undefined && deliveries.size === 0 && queue.length > 0) {
-    flushTimer = window.setTimeout(flush, 750);
+  if (flushTimer !== undefined || deliveries.size > 0 || (!queue.length && !retries.length)) return;
+  const now = performance.now();
+  const nextBatch = queue.length ? now : Math.min(...retries.map(batch => batch.retryAt));
+  flushTimer = window.setTimeout(flush, Math.max(750, nextBatch - now, throttledUntil - now));
+}
+
+function takeBatch(now: number): Batch | undefined {
+  for (let index = retries.length - 1; index >= 0; index--) {
+    if (retries[index].expiresAt <= now) retries.splice(index, 1);
   }
+  const ready = retries.findIndex(batch => batch.retryAt <= now);
+  if (ready >= 0) return retries.splice(ready, 1)[0];
+  if (!queue.length) return;
+
+  const encoder = new TextEncoder();
+  const events: string[] = [];
+  let bytes = 13;
+  for (const event of queue) {
+    const serialized = JSON.stringify(event);
+    bytes += encoder.encode(serialized).length + 1;
+    if (bytes > ANALYTICS_BODY_BYTES && events.length) break;
+    events.push(serialized);
+  }
+  queue.splice(0, events.length);
+  const body = `{"events":[${events.join(",")}]}`;
+  return { body, attempt: 1, expiresAt: now + 5 * 60_000, retryAt: now };
 }
 
 function flush(background = false) {
@@ -152,35 +183,41 @@ function flush(background = false) {
     clearPendingEvents();
     return;
   }
-  if (queue.length === 0 || deliveries.size >= (background ? 2 : 1)) return;
-
-  // Leave room for PostgreSQL's JSONB separators as well as the HTTP envelope.
-  const batchLimit = ANALYTICS_BODY_BYTES - 1024;
-  const encoder = new TextEncoder();
-  const events: string[] = [];
-  let bytes = 13;
-  for (const event of queue) {
-    const serialized = JSON.stringify(event);
-    bytes += encoder.encode(serialized).length + 1;
-    if (bytes > batchLimit && events.length) break;
-    events.push(serialized);
+  if (deliveries.size >= (background ? 2 : 1)) return;
+  const now = performance.now();
+  const batch = now >= throttledUntil ? takeBatch(now) : undefined;
+  if (!batch) {
+    scheduleFlush();
+    return;
   }
-  queue.splice(0, events.length);
-  const body = `{"events":[${events.join(",")}]}`;
+
+  const generation = consentGeneration;
   const delivery = new AbortController();
   deliveries.add(delivery);
   const timeout = window.setTimeout(() => delivery.abort(), 5000);
+
+  const retry = (status?: number, retryAfter: string | null = null) => {
+    if (generation !== consentGeneration || getAnalyticsPreference() !== "allow") return;
+    const time = performance.now();
+    const delay = deliveryRetryDelay(batch.attempt, status, retryAfter, Date.now(), Math.random());
+    if (status === 429) throttledUntil = Math.max(throttledUntil, time + (delay ?? 60_000));
+    if (delay !== null && retries.length < 2 && time + delay < batch.expiresAt) {
+      retries.push({ ...batch, attempt: batch.attempt + 1, retryAt: time + delay });
+    }
+  };
+
   void fetch("/api/analytics/events", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body,
+    body: batch.body,
     keepalive: true,
     credentials: "same-origin",
     referrerPolicy: "no-referrer",
     signal: delivery.signal,
-  }).catch(() => {
-    // A failed batch is discarded. Interactions never wait for analytics.
-  }).finally(() => {
+  }).then(
+    response => retry(response.status, response.headers.get("Retry-After")),
+    () => retry(),
+  ).finally(() => {
     window.clearTimeout(timeout);
     deliveries.delete(delivery);
     scheduleFlush();

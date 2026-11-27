@@ -39,10 +39,17 @@ begin
   exception when check_violation then null;
   end;
 
-  perform pesca.record_rsvp_completed(v_conversion, v_visitor, v_session, statement_timestamp());
-  perform pesca.record_rsvp_completed(v_conversion, gen_random_uuid(), gen_random_uuid(), statement_timestamp());
+  begin
+    perform pesca.record_rsvp_completed(v_conversion, v_visitor, v_session, statement_timestamp());
+    raise exception 'Runtime could fabricate an RSVP completion';
+  exception when insufficient_privilege then null;
+  end;
 end $$;
 reset role;
+-- Simulate a retained pre-migration conversion written by the legacy function.
+select pesca.record_rsvp_completed(
+  'e3a30339-cd42-86f5-a21c-210921cadbe0', '0a54cf29-7484-4d10-bd5f-0e5ec364b439',
+  'ab9356b1-a574-4ef1-bd6b-35f34b863686', statement_timestamp());
 
 do $$ begin
   if (select count(*) from pesca.analytics_events) <> 2 then raise exception 'Unexpected number of analytics events'; end if;

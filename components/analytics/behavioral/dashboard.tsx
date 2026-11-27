@@ -31,7 +31,7 @@ function Overview({ report }: { report: BehavioralReport }) {
     { title: "Sessões observadas", main: display(overview.sessions), detail: `${display(overview.expired)} expiradas · ${display(overview.ongoing)} em aberto`, Icon: Compass },
     { title: "Sessões engajadas", main: display(overview.engaged), detail: `${display(overview.engagementRate, "percent")} das sessões`, Icon: Activity },
     { title: "Tempo ativo médio", main: display(overview.active.mean, "duration"), detail: `Mediana ${display(overview.active.median, "duration")} · ${display(overview.sampled)} sessões com amostra`, Icon: Clock3 },
-    { title: "Respostas salvas", main: display(overview.converted), detail: `${display(overview.conversionRate, "percent")} das sessões`, Icon: CircleCheck },
+    { title: "Sessões com resposta salva", main: display(overview.converted), detail: `${display(overview.conversionRate, "percent")} de sessões com atividade no convite`, Icon: CircleCheck },
     { title: "Navegadores observados", main: display(overview.visitors), detail: `${display(overview.returningRate, "percent")} com retorno observado`, Icon: Users },
     { title: "Interações por sessão", main: display(overview.interactions), detail: `${display(overview.sections)} seções vistas em média`, Icon: Pointer },
   ];

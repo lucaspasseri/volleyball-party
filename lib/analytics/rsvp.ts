@@ -1,29 +1,10 @@
-import { analyticsIdentitySchema, rsvpCompletedEventSchema, type RsvpCompletedEvent } from "./events";
+import { analyticsIdentitySchema } from "./events";
 import { parsePreference } from "./identity";
-import { opaqueAnalyticsId } from "./opaque-id";
 
-export function createRsvpCompletedEvent(
-  preference: string | undefined,
-  identity: unknown,
-  rsvpId: string,
-  occurredAt: Date,
-  secret: string | undefined,
-): RsvpCompletedEvent | null {
-  if (parsePreference(preference) !== "allow") return null;
-  const visitor = analyticsIdentitySchema.safeParse(identity);
-  if (!visitor.success) return null;
-  const id = opaqueAnalyticsId("rsvp_completed", rsvpId, secret);
-  if (!id) return null;
-
-  const parsed = rsvpCompletedEventSchema.safeParse({
-    ...visitor.data,
-    id,
-    name: "rsvp_completed",
-    pagePath: "/",
-    section: "presenca",
-    version: 1,
-    occurredAt: occurredAt.toISOString(),
-    properties: {},
-  });
-  return parsed.data ?? null;
+export function rsvpAnalyticsAttribution(preference: string | undefined, identity: unknown, secret: string | undefined) {
+  if (parsePreference(preference) !== "allow") return { status: "disabled" } as const;
+  const parsed = analyticsIdentitySchema.safeParse(identity);
+  if (!parsed.success) return { status: "disabled" } as const;
+  if (!secret || !/^[a-f0-9]{64}$/i.test(secret)) return { status: "missing_configuration" } as const;
+  return { status: "ready", identity: parsed.data, secret } as const;
 }

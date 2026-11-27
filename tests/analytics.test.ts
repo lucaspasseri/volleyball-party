@@ -5,7 +5,6 @@ import {
   ANALYTICS_BATCH_SIZE,
   ANALYTICS_BODY_BYTES,
   analyticsBatchSchema,
-  analyticsEventSchema,
   playgroundScene,
 } from "../lib/analytics/events";
 import { exposureThreshold } from "../lib/analytics/exposure";
@@ -13,8 +12,8 @@ import { stickerCoordinates, stickerProperties } from "../lib/analytics/stickers
 import { opaqueAnalyticsId } from "../lib/analytics/opaque-id";
 import { placementAt, scenePoint } from "../lib/beach";
 import { parsePreference, renewIdentity, sessionIdleMs, VISITOR_LIFETIME_MS } from "../lib/analytics/identity";
-import { handleAnalyticsIngestion } from "../lib/analytics/ingestion";
-import { createRsvpCompletedEvent } from "../lib/analytics/rsvp";
+import { handleAnalyticsIngestion, type IngestionObservation } from "../lib/analytics/ingestion";
+import { rsvpAnalyticsAttribution } from "../lib/analytics/rsvp";
 
 const now = Date.parse("2026-01-01T12:00:00.000Z");
 const origin = "https://convite.example";
@@ -124,26 +123,14 @@ test("exposure scales to tall sections and coordinates follow artwork through zo
   assert.notEqual(opaqueAnalyticsId("sticker_placement", rawId, secret), opaqueAnalyticsId("rsvp_completed", rawId, secret));
 });
 
-test("RSVP completion requires opt-in and builds an opaque, stable event ID per RSVP", () => {
-  const rsvpId = randomUUID();
+test("RSVP attribution requires consent, a strict identity and a valid key", () => {
   const secret = "42".repeat(32);
-  const create = (consent?: string, ids: unknown = identity, id = rsvpId, key = secret) =>
-    createRsvpCompletedEvent(consent, ids, id, new Date(now), key);
   assert.equal(parsePreference("unknown"), null);
-  assert.equal(create(), null);
-  assert.equal(create("deny"), null);
-  assert.equal(create("allow", { ...identity, email: "private@example.test" }), null);
-  assert.equal(create("allow", identity, rsvpId, "misconfigured"), null);
-  const event = create("allow");
-  assert.ok(event);
-  assert.notEqual(event.id, rsvpId);
-  assert.equal(analyticsEventSchema.parse(event).name, "rsvp_completed");
-  assert.equal(analyticsBatchSchema.safeParse({ events: [event] }).success, false);
-  assert.deepEqual(event.properties, {});
-  assert.equal(event.section, "presenca");
-  assert.equal(create("allow", { ...identity, sessionId: randomUUID() })?.id, event.id);
-  assert.notEqual(create("allow", identity, randomUUID())?.id, event.id);
-  assert.notEqual(create("allow", identity, rsvpId, "24".repeat(32))?.id, event.id);
+  assert.equal(rsvpAnalyticsAttribution(undefined, identity, secret).status, "disabled");
+  assert.equal(rsvpAnalyticsAttribution("deny", identity, secret).status, "disabled");
+  assert.equal(rsvpAnalyticsAttribution("allow", { ...identity, email: "private@example.test" }, secret).status, "disabled");
+  assert.equal(rsvpAnalyticsAttribution("allow", identity, "misconfigured").status, "missing_configuration");
+  assert.deepEqual(rsvpAnalyticsAttribution("allow", identity, secret), { status: "ready", identity, secret });
 });
 
 function request(payload: string | ReadableStream = body, headers: Record<string, string> = {}) {
@@ -157,7 +144,7 @@ function request(payload: string | ReadableStream = body, headers: Record<string
 
 test("ingestion verifies consent, origin, format and actual byte size before persistence", async () => {
   let calls = 0;
-  const deps = { origin, preference: "allow", insert: async () => ++calls, now: () => now };
+  const deps = { origin: () => origin, preference: "allow", insert: async () => ++calls, now: () => now };
   assert.equal((await handleAnalyticsIngestion(request(), { ...deps, preference: undefined })).status, 403);
   assert.equal((await handleAnalyticsIngestion(request(), { ...deps, preference: "deny" })).status, 403);
   assert.equal((await handleAnalyticsIngestion(request(body, { origin: "https://other.example" }), deps)).status, 403);
@@ -177,7 +164,7 @@ test("ingestion verifies consent, origin, format and actual byte size before per
 });
 
 test("ingestion reports deduplication, unusable timestamps, throttling and sanitized failures", async () => {
-  const deps = { origin, preference: "allow", insert: async () => 0, now: () => now };
+  const deps = { origin: () => origin, preference: "allow", insert: async () => 0, now: () => now };
   const result = await handleAnalyticsIngestion(request(), deps);
   assert.equal(result.status, 200);
   assert.deepEqual(await result.json(), { inserted: 0, duplicates: 1 });
@@ -194,4 +181,22 @@ test("ingestion reports deduplication, unusable timestamps, throttling and sanit
   } });
   assert.equal(failure.status, 503);
   assert.deepEqual(await failure.json(), { error: "unavailable" });
+});
+
+test("ingestion telemetry correlates sanitized counts without logging event content", async () => {
+  const observations: IngestionObservation[] = [];
+  const observe = (observation: IngestionObservation) => observations.push(observation);
+  const deps = { origin: () => origin, preference: "allow", insert: async () => 0, now: () => now, observe };
+  const duplicate = await handleAnalyticsIngestion(request(), deps);
+  assert.equal(duplicate.status, 200);
+  assert.equal(duplicate.headers.get("x-request-id"), observations[0].requestId);
+  assert.equal(observations[0].duplicates, 1);
+  assert.equal(observations[0].accepted, 0);
+  const failure = await handleAnalyticsIngestion(request(), {
+    ...deps, insert: async () => { throw Object.assign(new Error("private@example.test"), { code: "57014" }); },
+  });
+  assert.equal(failure.status, 503);
+  assert.equal(observations[1].error, "database_timeout");
+  assert.doesNotMatch(JSON.stringify(observations), /private@example|visitorId|sessionId|properties/);
+  assert.notEqual(observations[1].requestId, observations[0].requestId);
 });

@@ -12,6 +12,14 @@ const event = z.object({
   intervals: activityIntervals.nullable(),
 });
 
+// The compact PostgreSQL projection removes repeated keys from the wire.
+const compactEvent = z.tuple([
+  event.shape.name, event.shape.at, event.shape.ingestedAt, event.shape.section,
+  event.shape.attendance, event.shape.device, event.shape.seconds, event.shape.intervals,
+]).transform(([name, at, ingestedAt, section, attendance, device, seconds, intervals]) => ({
+  name, at, ingestedAt, section, attendance, device, seconds, intervals,
+}));
+
 export const behavioralSource = z.discriminatedUnion("status", [
   z.object({ status: z.literal("too_large") }),
   z.object({
@@ -19,7 +27,7 @@ export const behavioralSource = z.discriminatedUnion("status", [
     buckets: z.array(z.number().int()),
     sessions: z.array(z.object({
       visitor: z.uuid(), session: z.uuid(), returning: z.boolean(),
-      events: z.array(event).nonempty(),
+      events: z.array(z.union([compactEvent, event])).nonempty(),
     })),
   }),
 ]);

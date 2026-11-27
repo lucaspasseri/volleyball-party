@@ -20,6 +20,10 @@ test.beforeEach(async ({ page, request }) => {
 });
 
 test("only a live organizer session receives aggregate data", async ({ page, context, request }) => {
+  const healthPath = "/api/analytics/health";
+  const anonymous = await page.request.get(healthPath);
+  expect(anonymous.status()).toBe(401);
+  expect(await anonymous.json()).toEqual({ error: "unauthorized" });
   const response = await page.goto(sampleReport);
   expect(await response?.headerValue("cache-control")).toContain("no-store");
   await expect(page.getByText(/Acesso restrito ao organizador/)).toBeVisible();
@@ -28,6 +32,9 @@ test("only a live organizer session receives aggregate data", async ({ page, con
   expect(await response?.text()).not.toContain("RSVPs rastreados");
 
   await login(page);
+  const forbidden = await page.request.get(healthPath);
+  expect(forbidden.status()).toBe(403);
+  expect(await forbidden.json()).toEqual({ error: "forbidden" });
   await page.goto(sampleReport);
   await expect(page.getByText(/Acesso restrito ao organizador/)).toBeVisible();
   await expect(page.getByText(/Sua conta Google está conectada/)).toBeVisible();
@@ -40,6 +47,14 @@ test("only a live organizer session receives aggregate data", async ({ page, con
   await login(page);
   await page.goto("/organizador");
   await expect(page.getByRole("link", { name: "Análise do convite" })).toHaveAttribute("href", "/admin/analytics");
+  const probe = await page.request.get(healthPath);
+  expect(probe.status()).toBe(200);
+  expect(probe.headers()["cache-control"]).toBe("private, no-store");
+  expect(probe.headers()["x-request-id"]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(await probe.json()).toMatchObject({
+    database: "reachable", reporting: "ready", ingestion: "configured",
+    rsvpAttributionConfigured: true, lastPersistedAt: expect.any(String),
+  });
   const allowed = await page.goto(sampleReport);
   await expect(page.getByRole("heading", { name: "Visão geral" })).toBeVisible();
   const html = await allowed?.text();
@@ -102,7 +117,7 @@ test("renders the report, filters and keyboard-accessible chart across viewports
   await page.getByLabel("Seção visitada").selectOption("presenca");
   await page.getByRole("button", { name: "Aplicar filtros" }).click();
   await expect(page).toHaveURL(/intervalo=hour&secao=presenca/);
-  await expect(overview.getByText("1 de 2 visitantes rastreados.")).toBeVisible();
+  await expect(overview.getByText("1 de 2 navegadores com atividade no convite.")).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Agrupar por")).toHaveValue("hour");
   await expect(page.getByLabel("Seção visitada")).toHaveValue("presenca");

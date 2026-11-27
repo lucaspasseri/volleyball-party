@@ -35,7 +35,7 @@ begin
   ]') = 0, 'duplicate ID and session exposure constraints';
 
   report := pesca.analytics_report('analytics-organizer', '2026-11-11', '2026-11-12', 'day', null);
-  assert report->'overview' = '{"events":45,"sessions":6,"visitors":5,"returning":1,"converted":4,"sampled":2,"seconds":30,"savedRsvps":2}';
+  assert report->'overview' = '{"events":45,"sessions":6,"visitors":5,"returning":1,"converted":4,"conversionVisitors":5,"sampled":2,"seconds":30,"savedRsvps":2}';
   assert report->'guestList' = '{"exposed":4,"revealed":3,"exposedAndRevealed":2,"repeatedReveals":1,"revealedConverted":3,"unrevealedConverted":1,"before":1,"after":1,"tied":1,"paired":2,"meanSeconds":60}';
   assert report->'playground' = '{"visitors":2,"interactors":2,"participants":1,"stickers":[{"sticker":"paredao","selections":2},{"sticker":"goku","selections":1}],"collections":[{"collection":"beach","selections":2},{"collection":"dragon-ball-z","selections":1}]}';
   assert report->'eventCounts' @> '{"page_viewed":4,"rsvp_completed":4,"rsvp_section_viewed":1,"rsvp_started":2,"rsvp_submitted":2,"rsvp_failed":1,"sticker_placed":1,"sticker_repositioned":1,"sticker_removed":1}';
@@ -59,7 +59,7 @@ begin
   assert report#>'{buckets,2,eventCounts}' @> '{"page_viewed":1,"rsvp_failed":1}';
 
   report := pesca.analytics_report('analytics-organizer', '2026-11-12', '2026-11-12', 'day', 'como');
-  assert report->'overview' = '{"events":0,"sessions":0,"visitors":0,"returning":0,"converted":0,"sampled":0,"seconds":0,"savedRsvps":1}';
+  assert report->'overview' = '{"events":0,"sessions":0,"visitors":0,"returning":0,"converted":0,"conversionVisitors":0,"sampled":0,"seconds":0,"savedRsvps":1}';
   assert report#>'{guestList,meanSeconds}' = 'null'::jsonb;
   assert report->'eventCounts' = '{}'::jsonb and report#>'{playground,stickers}' = '[]'::jsonb;
   assert report->'buckets' = '[{"instant":"2026-11-12T03:00:00Z","eventCounts":{},"playgroundInteractors":0,"sessions":0,"visitors":0}]';
@@ -79,6 +79,22 @@ begin
 end $$;
 
 reset role;
+-- A conversion alone is diagnostic coverage, and overlapping v1/v2 activity
+-- from one session counts once. An unsupported timestamp tie cannot make a pair.
+insert into pesca.analytics_events (id, name, visitor_id, session_id, occurred_at, page_path, section, properties, schema_version) values
+  ('81000000-0000-8000-8000-000000000001','rsvp_completed','20000000-0000-4000-8000-000000000011','30000000-0000-4000-8000-000000000011','2026-11-14T03:01:00Z','/','presenca','{}',1),
+  ('81000000-0000-4000-8000-000000000002','session_activity','20000000-0000-4000-8000-000000000012','30000000-0000-4000-8000-000000000012','2026-11-14T03:01:10Z','/',null,'{"activeSeconds":10}',1),
+  ('81000000-0000-4000-8000-000000000003','session_activity','20000000-0000-4000-8000-000000000012','30000000-0000-4000-8000-000000000012','2026-11-14T03:01:15Z','/',null,'{"activeSeconds":10,"intervals":[{"fromMs":10000,"toMs":0}]}',2),
+  ('81000000-0000-4000-8000-000000000004','confirmation_list_viewed','20000000-0000-4000-8000-000000000012','30000000-0000-4000-8000-000000000012','2026-11-14T03:01:16Z','/','presenca','{}',1),
+  ('81000000-0000-4000-8000-000000000005','confirmation_list_revealed','20000000-0000-4000-8000-000000000012','30000000-0000-4000-8000-000000000012','2026-11-14T03:01:16Z','/','presenca','{"confirmedGuests":1}',1);
+do $$
+declare report jsonb := pesca.analytics_report('analytics-organizer', '2026-11-14', '2026-11-14', 'day', null);
+begin
+  assert report->'overview' @> '{"visitors":2,"sessions":2,"converted":0,"conversionVisitors":1,"sampled":1,"seconds":15}';
+  assert report->'eventCounts' @> '{"rsvp_completed":1}';
+  assert report->'guestList' @> '{"paired":0,"meanSeconds":null}';
+end $$;
+
 -- Representative volume with multiple events per session. This is a local regression budget.
 with volume as (
   select n, case when n <= 8000 then 'section_viewed'

@@ -6,7 +6,7 @@ import { prepareChart } from "../lib/analytics/reporting/chart-data";
 import type { AnalyticsReport } from "../lib/analytics/reporting/contract";
 
 const report: AnalyticsReport = {
-  overview: { events: 19, visitors: 5, sessions: 6, returning: 1, converted: 2, sampled: 2, seconds: 31, savedRsvps: 6 },
+  overview: { events: 19, visitors: 5, sessions: 6, returning: 1, converted: 2, conversionVisitors: 5, sampled: 2, seconds: 31, savedRsvps: 6 },
   guestList: {
     exposed: 4, revealed: 3, exposedAndRevealed: 2, repeatedReveals: 1, revealedConverted: 2, unrevealedConverted: 0,
     before: 1, after: 1, tied: 0, paired: 2, meanSeconds: 30,
@@ -35,7 +35,7 @@ test("metric formulas use visitor intersections and sampled sessions as denomina
 
 test("an absent sample produces unavailable rates and durations", () => {
   const empty = structuredClone(report);
-  Object.assign(empty.overview, { visitors: 0, sampled: 0, converted: 0, seconds: 0, events: 0 });
+  Object.assign(empty.overview, { visitors: 0, conversionVisitors: 0, sampled: 0, converted: 0, seconds: 0, events: 0 });
   Object.assign(empty.guestList, { exposed: 0, revealed: 0, exposedAndRevealed: 0 });
   Object.assign(empty.playground, { visitors: 0, participants: 0 });
   const metrics = calculateMetrics(empty);
