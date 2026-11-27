@@ -287,7 +287,11 @@ test("a brief pass over a section does not count as exposure", async ({ page, co
   await page.bringToFront();
   await expect.poll(() => events(request, "page_viewed")).toHaveLength(1);
   const exposures = async () => (await events(request, "section_viewed")).filter(row => row.section === "como");
-  const show = (id: string) => page.locator(id).evaluate(el => el.scrollIntoView({ block: "start", behavior: "instant" }));
+  const show = (id: string) => page.locator(id).evaluate(el => {
+    el.scrollIntoView({ block: "start", behavior: "instant" });
+    // Schedule the tracker before advancing the fake clock. Chromium can defer its native scroll event.
+    window.dispatchEvent(new Event("scroll"));
+  });
   await show("#como");
   await page.clock.runFor(150);
   await show("#inicio");

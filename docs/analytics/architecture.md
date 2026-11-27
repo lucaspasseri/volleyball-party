@@ -42,3 +42,5 @@ The Next.js action validates the live account, RSVP input and consent. The datab
 Report entry points verify the live Neon session and SQL organizer membership. SQL filters and aggregates relational data. TypeScript decodes the bounded behavioral projection, applies session logic and suppresses small cohorts. React and D3 render the report with no shared cache. The SQL readiness endpoint runs lightweight probes on a deliberately narrow date and returns timestamps to organizers. Browser request acceptance is monitored through actual ingestion logs.
 
 See the [metric catalog](../ANALYTICS-METRICS.md), [data quality and observability](data-quality.md) and [production runbook](operational-runbook.md).
+
+The [Goal 7 data platform](data-platform.md) builds on these boundaries with a curated event projection, an atomically published daily mart, and a protected catalog and export service.

@@ -1,0 +1,34 @@
+name: Publish daily analytics
+
+on:
+  workflow_dispatch:
+  # Enable an hourly schedule after the production environment is authorized.
+  # schedule:
+  #   - cron: '17 * * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-analytics-pipeline
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: ${{ vars.ANALYTICS_PIPELINE_ENABLED == 'true' }}
+    environment: analytics-production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - name: Publish one incremental batch
+        run: |
+          npm run analytics:pipeline -- production incremental > "$RUNNER_TEMP/analytics-pipeline.log" 2>&1
+        env:
+          ANALYTICS_PIPELINE_DATABASE_URL: ${{ secrets.ANALYTICS_PIPELINE_DATABASE_URL }}
+          ANALYTICS_PIPELINE_BATCH_DAYS: ${{ vars.ANALYTICS_PIPELINE_BATCH_DAYS || '31' }}

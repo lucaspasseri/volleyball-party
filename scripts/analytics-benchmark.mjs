@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { buildBehavioralReport } from "../lib/analytics/behavioral/report.ts";
 import { behavioralSource } from "../lib/analytics/behavioral/source.ts";
+import { publishAnalytics } from "./analytics-pipeline.mjs";
 import { readBehavioralFilters } from "../lib/analytics/behavioral/filters.ts";
 
 const url = new URL(process.env.PESCA_TEST_OWNER_URL ?? "http://invalid");
@@ -64,6 +65,41 @@ async function plans(from, to) {
     sharedBuffersHit: plan["Shared Hit Blocks"], sharedBuffersRead: plan["Shared Read Blocks"] }));
 }
 
+async function pipelineBenchmark() {
+  const reportParams = [actor, origin, end];
+  const before = await measure(overview("goal6_analytics_report"), reportParams);
+  const started = performance.now();
+  const full = await publishAnalytics(client, { mode: "full" });
+  const fullMs = round(performance.now() - started);
+  assert.equal(full.status, "published");
+  const after = await measure(overview("analytics_report"), reportParams);
+  assert.deepEqual(after.value, before.value);
+  const curated = await measure(`select jsonb_agg(to_jsonb(d) order by day) as value
+    from pesca.analytics_daily_rollup(array(select $1::date + n from generate_series(0, $2::date - $1::date) n)) d`, [origin, end]);
+  const published = await measure(`select jsonb_agg(to_jsonb(d) - 'run_id' order by day) as value
+    from pesca.analytics_daily d where day between $1 and $2`, [origin, end]);
+  assert.deepEqual(published.value, curated.value);
+  const { rows: [storage] } = await client.query(`select pg_total_relation_size('pesca.analytics_events') as raw_bytes,
+    pg_total_relation_size('pesca.analytics_daily') as daily_bytes,
+    pg_total_relation_size('pesca.analytics_dirty_days') as queue_bytes,
+    pg_total_relation_size('pesca.analytics_pipeline_runs') as runs_bytes,
+    pg_total_relation_size('pesca.analytics_publication') as checkpoint_bytes`);
+  await client.query(`insert into pesca.analytics_events(id, name, visitor_id, session_id, occurred_at, page_path, properties, schema_version)
+    values (gen_random_uuid(), 'page_viewed', gen_random_uuid(), gen_random_uuid(), $1::date + time '12:00', '/', '{}', 1)`, [origin]);
+  const beforeIncremental = performance.now();
+  const incremental = await publishAnalytics(client, { mode: "incremental" });
+  const incrementalMs = round(performance.now() - beforeIncremental);
+  assert.equal(incremental.affectedDays, 1);
+  const beforeBackfill = performance.now();
+  const backfill = await publishAnalytics(client, { mode: "backfill", from: origin, to: "2026-07-03" });
+  const backfillMs = round(performance.now() - beforeBackfill);
+  assert.equal(backfill.affectedDays, 3);
+  assert.equal((await client.query("select count(*) as value from pesca.analytics_daily_differences()")).rows[0].value, "0");
+  console.log(JSON.stringify({ name: "dataPlatform", goal6OverviewMs: before.medianMs,
+    publishedOverviewMs: after.medianMs, curatedDailyMs: curated.medianMs, publishedDailyMs: published.medianMs,
+    fullMs, incrementalMs, backfillMs, incrementalEvents: incremental.inputEvents, ...storage }));
+}
+
 await client.connect();
 try {
   const { rows: [environment] } = await client.query("select version(), current_setting('shared_buffers') as shared_buffers, current_setting('work_mem') as work_mem");
@@ -71,6 +107,8 @@ try {
   const originalReport = await readFile(new URL("../db/009_analytics_reporting.sql", import.meta.url), "utf8");
   await client.query(originalReport.slice(originalReport.indexOf("create function pesca.analytics_report("),
     originalReport.indexOf("revoke all on function pesca.analytics_report")).replace("pesca.analytics_report(", "pesca.baseline_analytics_report("));
+  const goal6Report = await readFile(new URL("../db/013_analytics_metrics.sql", import.meta.url), "utf8");
+  await client.query(goal6Report.replace("pesca.analytics_report(", "pesca.goal6_analytics_report("));
   const originalIngestion = await readFile(new URL("../db/011_behavioral_engagement.sql", import.meta.url), "utf8");
   await client.query(originalIngestion.slice(originalIngestion.indexOf("create function pesca.ingest_analytics_events("),
     originalIngestion.indexOf("create or replace function pesca.ingest_analytics_events(")).replace("pesca.ingest_analytics_events(", "pesca.baseline_ingest_analytics_events("));
@@ -135,6 +173,8 @@ try {
     const map = await measure(spatial, [actor, origin, end]);
     console.log(JSON.stringify({ name: "spatial", firstMs: map.firstMs, medianMs: map.medianMs,
       responseBytes: Buffer.byteLength(JSON.stringify(map.value)) }));
+
+    await pipelineBenchmark();
 
     for (const name of ["baseline_ingest_analytics_events", "ingest_analytics_events"]) {
       const times = [];

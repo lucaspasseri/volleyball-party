@@ -26,3 +26,27 @@ The overview now unions activity intervals and counts browser/session pairs cons
 At 100,000 events, `EXPLAIN (ANALYZE, BUFFERS)` used a bitmap index path on `analytics_events_occurred` for 3,580 rows on one day and a sequential scan when selecting all rows. Predicate-only execution was 0.578 ms and 9.751 ms respectively. The existing index covers the measured selective range. The SQL functions return aggregates in a single call per report. The overview payload stayed near 10 KB and the spatial payload remained below 8 KB on the largest fixture. Spatial chart contours already use memoized, bounded grid data. The browser suites cover rendering and filtering on desktop and mobile. Comparable browser timing and production serving latency remain unmeasured.
 
 The benchmark runs sequential ingestion statements against a warm local instance. Singleton rate-bucket contention remains unmeasured at production concurrency. PostgreSQL tests independently verify concurrent request deduplication. Use the structured query latency and ingestion logs to inspect deploy behavior.
+
+## Goal 7 daily mart
+
+`npm run analytics:benchmark` also applies migrations 016–017 and measures the daily platform. It compares the exact Goal 6 overview from migration 013 with the current query using clean published buckets. It separately compares the indexed curated rollup with a direct persisted daily read. Both comparisons assert equal JSON content. The synthetic source covers 28 days in July 2026 with ten events per session and repeating visitors. Incremental tests insert one late event on the first day. Backfill measures the first three days after that insert.
+
+The run used PostgreSQL 18.7 and Node 22.23.3 on Apple Silicon macOS with 64 GiB host memory, 128 MiB `shared_buffers`, 4 MiB `work_mem` and a local Unix socket. Read times are warm medians of five wall-clock samples. Each processing time is one measured operation on the loaded fixture, including the lock, work transaction, reconciliation and commit. Hosted request latency requires a separate measurement.
+
+| Measure | 1,000 events | 10,000 events | 100,000 events |
+| --- | ---: | ---: | ---: |
+| Goal 6 overview, 28 days | 4.63 ms | 33.10 ms | 410.97 ms |
+| Published-bucket overview, 28 days | 14.88 ms | 25.48 ms | 328.32 ms |
+| Curated daily rollup | 1.46 ms | 6.87 ms | 70.11 ms |
+| Persisted daily read | 0.28 ms | 0.32 ms | 0.25 ms |
+| Full processing | 6.21 ms | 21.48 ms | 209.63 ms |
+| One-day incremental processing | 1.25 ms | 2.58 ms | 5.65 ms |
+| Three-day backfill | 1.18 ms | 3.30 ms | 14.43 ms |
+| Source events recomputed for increment | 41 | 361 | 3,581 |
+| Daily table and indexes | 64 KiB | 72 KiB | 88 KiB |
+| Total new physical tables and indexes | 144 KiB | 152 KiB | 168 KiB |
+| Raw table and indexes | 616 KiB | 4.36 MiB | 46.66 MiB |
+
+The direct daily read stays below 1 ms across these volumes. At 100,000 events the full overview is about 20% faster, and a one-day refresh takes 5.65 ms versus 209.63 ms for all retained days. The 1,000-event published-bucket overview is 10.25 ms slower in this run. Period counts and attribution remain live in both overview versions. At 100,000 events the new tables and indexes occupy about 0.35% of raw relation storage. The view has no physical event copy.
+
+Storage numbers include PostgreSQL relation and index allocation, and some job history from earlier benchmark sizes. Historical job growth, concurrent ingestion throughput, trigger overhead in isolation, network latency, hosted compute wake-up and scheduled job startup need deployment-scale observations.

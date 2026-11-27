@@ -26,6 +26,8 @@ npm run db:migrate:production
 | 013 | Replaces the overview report to use eligible browsers and union activity intervals. Adds a JSON denominator field. No historical rows are rewritten. |
 | 014 | Adds the bounded compact behavioral projection alongside the old function and introduces a finite-timestamp check for new or updated rows. `NOT VALID` avoids a historical scan. The table lock is still acquired, so apply during a low-traffic window. |
 | 015 | Adds the organizer-only readiness function. All existing indexes remain in place. |
+| 016 | Adds the event fact view, transactionally invalidated daily mart, pipeline records, and organizer-only Data Studio readers. The app keeps using live data until the first publication. |
+| 017 | Routes eligible unfiltered daily dashboard buckets through published data. The previous signature and fallback stay available during rollout. |
 
 A failed migration transaction rolls back automatically. On application rollback, retain the new schema. The old app can use the original behavioral projection. Its standalone RSVP analytics writer remains revoked, so attribution pauses during rollback. The current RSVP action falls back to the plain save after a database configuration failure that rolled back the attributed statement. Prefer a forward fix to restore telemetry without weakening the runtime privileges. Review historical timestamp anomalies before considering separate constraint validation.
 
@@ -47,3 +49,5 @@ The 27 November 2026 anonymous checks received HTTP 403 with private, no-store c
 The existing cleanup defaults to 90 days after receipt and is a dry run without `--apply`. It requires a separately authorized operator decision to delete rows. Host logs, backups and RSVP records have separate retention. Analytics withdrawal stops new collection and clears local tracking state. Historical deletion is a separate operation subject to operator review. Public telemetry uses pseudonymous identity without fingerprinting, and behavioral analytics stores no raw RSVP record ID or account identifier.
 
 Brazilian LGPD Articles 8, 16 and 18 address consent withdrawal, retention exceptions and deletion requests. Review the notice, scope of consent, operator contact, retention and a practical rights-request procedure with the controller. Technical controls alone cannot establish legal compliance. [Brazilian LGPD statutory text](https://planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm)
+
+The Goal 7 [production rollout and scheduling checklist](operational-runbook.md#authorized-production-rollout) covers migrations 016–017, initial reconstruction and protected export verification.

@@ -5,9 +5,11 @@ export function analyticsRequestId() {
   return randomUUID();
 }
 
+export type AnalyticsReportOperation = "overview" | "behavioral" | "spatial" | "data-studio" | "data-export";
+
 type Operation =
   | ({ operation: "analytics.ingestion" } & Omit<IngestionObservation, "requestId">)
-  | { operation: "analytics.report"; report: "overview" | "behavioral" | "spatial";
+  | { operation: "analytics.report"; report: AnalyticsReportOperation;
       outcome: "ok" | "forbidden" | "unavailable"; queryMs?: number; error?: string }
   | { operation: "analytics.health"; outcome: "ok" | "unavailable"; error?: string }
   | { operation: "analytics.rsvp"; outcome: "inserted" | "duplicate" | "analytics_write" | "missing_configuration" };

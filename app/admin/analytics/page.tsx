@@ -60,6 +60,10 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
             Análise espacial da praia <ArrowRight aria-hidden="true" size={15} />
           </Link>
           <br />
+          <Link className={styles.inlineLink} href="/admin/analytics/data" prefetch={false}>
+            Data Studio <ArrowRight aria-hidden="true" size={15} />
+          </Link>
+          <br />
           <a className={styles.inlineLink} href="/api/analytics/health">Estado das métricas</a>
         </div>
       </div>

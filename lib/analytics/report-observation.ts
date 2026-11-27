@@ -1,9 +1,9 @@
 import "server-only";
 import { queryAnalyticsValue } from "@/lib/db";
-import { analyticsError, analyticsLog, analyticsRequestId } from "./operations";
+import { analyticsError, analyticsLog, analyticsRequestId, type AnalyticsReportOperation } from "./operations";
 
 export async function observeReport<T extends { status: string }>(
-  report: "overview" | "behavioral" | "spatial",
+  report: AnalyticsReportOperation,
   operation: (query: typeof queryAnalyticsValue) => Promise<T>,
 ) {
   const startedAt = performance.now();

@@ -22,3 +22,15 @@ Tests cover invalid requests, privacy-safe telemetry, HTTP status and retry timi
 The CI workflow runs these checks and the production build. TypeScript 7 remains the `tsc` executable. ESLint uses TypeScript’s side-by-side TypeScript 6 compatibility package. Existing intentionally full page navigations and organizer JSX lint issues are warnings, and new ESLint errors fail CI. [TypeScript 7 side-by-side setup](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/#running-side-by-side-with-typescript-60)
 
 Netlify cold starts, Neon network latency, and delivery during browser or process termination require deployment observations. PostgreSQL and Chromium runs verify local behavior and the simulated auth boundary.
+
+## Goal 7 verification
+
+```sh
+npm run test:db
+npm run analytics:benchmark
+npm run test:e2e:rsvp -- studio.spec.ts
+```
+
+The PostgreSQL suite compares full and incremental content after late delivery, duplicate IDs, historical moves, source deletions and truncated sources. It exercises an actual repeatable-read write conflict, a serialization retry, an uncommitted connection closing, competing advisory locks, injected validation and publication errors, role grants, a failed database connection and read-only reconciliation with discrepancy dates. It compares the current overview with the exact Goal 6 definition under the same source state and tests period uniqueness, interval overlap and conversion denominators independently.
+
+Browser workflows exercise live organizer authorization, session revocation, lineage selection, pipeline history, invalid parameters, daily preview and download, deterministic report content, stale data after deletion and 320px layout. The unit tests cover format escaping, unsupported combinations, states and content hashing. See the [performance report](performance-report.md#goal-7-daily-mart) for the synthetic environment and results.

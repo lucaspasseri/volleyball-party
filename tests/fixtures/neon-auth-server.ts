@@ -1,6 +1,8 @@
 // Test-only Managed Better Auth upstream. RSVP and sticker data use real PostgreSQL.
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import {
   placementAt,
   suggestSpot,
@@ -198,6 +200,7 @@ async function handle(
       await db.query(
         `truncate pesca.character_photos, pesca.guest_profiles, pesca.rsvps, pesca.sticker_placements,
           pesca.mutation_limits, pesca.analytics_events, pesca.analytics_ingestion_limit;
+          truncate pesca.analytics_daily, pesca.analytics_publication, pesca.analytics_pipeline_runs, pesca.analytics_dirty_days;
           update pesca.test_controls set fail_save=false, delay_save=0, fail_analytics=false`,
       );
       tokens.clear();
@@ -213,6 +216,14 @@ async function handle(
         await db.query(await readFile(new URL("./analytics-spatial.sql", import.meta.url), "utf8"));
       if (body.analyticsBehavioralSample)
         await db.query(await readFile(new URL("./analytics-behavioral.sql", import.meta.url), "utf8"));
+      if (body.publishAnalytics) {
+        await promisify(execFile)(process.execPath, ["scripts/analytics-pipeline.mjs", "dev", "full"], {
+          env: { ...process.env, ANALYTICS_PIPELINE_DATABASE_URL: ownerUrl },
+        });
+      }
+      if (body.deleteAnalyticsDay)
+        await db.query(`delete from pesca.analytics_events
+          where (occurred_at at time zone 'America/Sao_Paulo')::date = date '2026-11-11'`);
       if (body.nextOrganizer) nextActor = organizer;
       if (body.nextGuest) nextActor = secondGuest;
       if (body.revokeSessions) tokens.clear();

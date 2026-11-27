@@ -149,6 +149,7 @@ try {
     assert.equal(flagged.status, 2, flagged.stderr);
     assert.equal(JSON.parse(flagged.stdout).checks.find(check => check.name === "session_ownership").affected, 1);
     console.log("Analytics verifier integrity-failure exit code passed.");
+    run(process.execPath, ["tests/database/analytics-pipeline.mjs"], testEnv);
   } else {
     throw new Error("Use npm run test:db, test:e2e:rsvp, analytics:fixtures or analytics:benchmark.");
   }
