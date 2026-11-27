@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Volleyball } from "@/components/illustrations/beach";
 import { getAnalyticsPreference, trackEvent } from "@/lib/analytics/client";
 import type { InvitationSection } from "@/lib/analytics/events";
-import { currentInvitationSection, useInvitationExposure } from "@/lib/analytics/exposure";
+import { currentInvitationSection } from "@/lib/analytics/exposure";
 
 const links = [
   ["quando", "Quando"],
@@ -20,7 +20,6 @@ export function Navigation() {
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const reducedMotion = useReducedMotion();
-  useInvitationExposure();
   function navigate(event: MouseEvent<HTMLAnchorElement>, target: InvitationSection, source: "brand" | "desktop" | "mobile" | "cta") {
     setOpen(false);
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

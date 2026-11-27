@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { ANALYTICS_IDENTITY_KEY, ANALYTICS_PREFERENCE_COOKIE } from "../../lib/analytics/identity";
+import { recentDates } from "../../lib/analytics/reporting/filters";
 import { feet } from "../../lib/beach";
 
 const fixture = "http://127.0.0.1:54326";
@@ -164,7 +165,7 @@ test("declining metrics preserves RSVP and only successful opted-in saves can cr
   await expect.poll(() => events(request, "rsvp_completed")).toHaveLength(1);
   const [conversion] = await events(request, "rsvp_completed");
   expect(conversion).toMatchObject({
-    visitor_id: view.visitor_id, session_id: view.session_id, section: "presenca", properties: {},
+    visitor_id: view.visitor_id, session_id: view.session_id, section: "presenca", properties: {}, attendance_confirmed: true,
   });
   await edit();
   await expect(page.getByText("Seu lugar ao sol tá garantido!")).toBeVisible();
@@ -238,6 +239,7 @@ test("a brief pass over a section does not count as exposure", async ({ page, co
   await context.addCookies([{ name: ANALYTICS_PREFERENCE_COOKIE, value: "allow", url: "http://localhost:3101" }]);
   await page.clock.install();
   await page.goto("/");
+  await page.bringToFront();
   await expect.poll(() => events(request, "page_viewed")).toHaveLength(1);
   const exposures = async () => (await events(request, "section_viewed")).filter(row => row.section === "como");
   const show = (id: string) => page.locator(id).evaluate(el => el.scrollIntoView({ block: "start", behavior: "instant" }));
@@ -249,10 +251,20 @@ test("a brief pass over a section does not count as exposure", async ({ page, co
   await show("#como");
   await page.clock.runFor(1600);
   await expect.poll(exposures).toHaveLength(1);
+  await show("#inicio");
+  await page.clock.runFor(750);
+  await show("#como");
+  await page.clock.runFor(1600);
+  await expect.poll(async () => (await events(request, "section_revisited")).filter(row => row.section === "como")).toHaveLength(1);
+  expect(await exposures()).toHaveLength(1);
+  await page.clock.fastForward(15_000);
+  await page.clock.runFor(1_000);
+  await expect.poll(async () => (await events(request, "session_activity")).some(row =>
+    JSON.stringify(row.properties).includes('"section":"como"'))).toBe(true);
   expect(await events(request, "navigation_clicked")).toHaveLength(0);
 });
 
-test("consenting navigation, RSVP retries and saved artwork positions share one session", async ({ page, request, isMobile }) => {
+test("consenting navigation, RSVP retries and saved artwork positions share one session", async ({ page, context, request, isMobile }) => {
   test.setTimeout(60_000);
   await request.post(`${fixture}/__control`, { data: { populateAttendance: true } });
   await page.goto("/");
@@ -312,6 +324,11 @@ test("consenting navigation, RSVP retries and saved artwork positions share one 
     { properties: { scene: "copacabana-v1", stickerId: "siri", collectionId: "beach" } },
   ]);
   expect(await events(request, "sticker_placed")).toHaveLength(0);
+  await request.post(`${fixture}/__control`, { data: { failSave: true } });
+  await page.getByRole("button", { name: "Guardar lugar" }).click();
+  await expect(page.locator(".beach-feedback")).toHaveText("Não deu para guardar agora. Tente de novo.");
+  expect(await events(request, "sticker_placed")).toHaveLength(0);
+  await request.post(`${fixture}/__control`, { data: { failSave: false } });
   const saved = await saveSticker();
   await expect.poll(() => events(request, "sticker_placed")).toHaveLength(1);
   const [placed] = await events(request, "sticker_placed");
@@ -348,6 +365,15 @@ test("consenting navigation, RSVP retries and saved artwork positions share one 
     body: JSON.stringify(rows.toSorted((a, b) => a.occurred_at.localeCompare(b.occurred_at)), null, 2),
     contentType: "application/json",
   });
+
+  const day = recentDates(1, new Date(placed.occurred_at)).to;
+  await context.clearCookies();
+  await request.post(`${fixture}/__control`, { data: { nextOrganizer: true } });
+  await page.goto("/?organizer=1#presenca");
+  await login(page);
+  await page.goto(`/admin/analytics/spatial?de=${day}&ate=${day}&figurinha=siri`);
+  await expect(page.getByRole("heading", { name: "Mapa da praia" })).toBeVisible();
+  await expect(page.getByText(/Não há dados suficientes/)).toBeVisible();
 });
 
 test("declining metrics preserves the guest reveal and playground while the empty state is clear", async ({ page, request }) => {

@@ -12,7 +12,7 @@ export const sectionLabels = {
 } satisfies Record<(typeof invitationSections)[number], string>;
 
 const grains = ["day", "hour"] as const;
-const reportDate = z.iso.date().refine((value) => value >= "2000-01-01" && value <= "9999-12-30");
+export const reportDate = z.iso.date().refine((value) => value >= "2000-01-01" && value <= "9999-12-30");
 const millisecondsPerDay = 86_400_000;
 const localDate = new Intl.DateTimeFormat("sv-SE", {
   timeZone: reportZone, year: "numeric", month: "2-digit", day: "2-digit",

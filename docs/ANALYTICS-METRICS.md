@@ -1,5 +1,9 @@
 # Analytics metric dictionary
 
+The behavioral dashboard has its own [metrics glossary](ANALYTICS-BEHAVIORAL.md#metrics-glossary).
+
+The spatial dashboard has its own metric dictionary for placement history, move destinations, latest observations and zone transitions. [Spatial metric dictionary](ANALYTICS-SPATIAL.md#metric-definitions)
+
 The filters at `/admin/analytics` apply to the complete report. The date range includes both selected calendar dates in `America/Sao_Paulo`. PostgreSQL uses the half-open interval from local midnight on the first date up to local midnight after the last date. Analytics uses `occurred_at`. A session enters the cohort with any retained event in that window, including activity without a page view. The section filter keeps all in-range events from sessions with an in-range `section_viewed` for that section. Saved RSVPs use dates alone.
 
 The default period includes the last seven local days through today. Daily reports support 366 days. Hourly reports support seven days and show UTC offsets in detailed labels to distinguish repeated local hours. Intervals use zero for absent counts. The current day and hour can be incomplete. Each time-series bucket counts its own unique visitors and sessions, so summing them can count a session or visitor more than once. The series control changes only the time-series chart.

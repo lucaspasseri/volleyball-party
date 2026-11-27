@@ -38,7 +38,7 @@ export default async function Page({
         <Expectations />
       </main>
       <footer className="footer container">
-        <a href="#inicio" className="footer-brand">
+        <a href="#inicio" data-analytics-link="inicio" className="footer-brand">
           <Volleyball /> VÔLEI DO PESCA
         </a>
         <p>FEITO DE SOL, SAL E BOAS COMPANHIAS.</p>

@@ -1,0 +1,161 @@
+.navigation, .onPage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 13px;
+  margin-bottom: 15px;
+  font-size: .83rem;
+  font-weight: 700;
+}
+
+.navigation a, .onPage a {
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.navigation [aria-current], .chip {
+  border-radius: 6px;
+  background: var(--tint);
+  color: var(--green);
+  padding: 5px 9px;
+}
+
+.onPage { margin: 18px 0 -8px; }
+.filters {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+}
+
+.filters label, .controls label {
+  display: grid;
+  gap: 5px;
+  color: var(--subtle);
+  font-size: .8rem;
+  font-weight: 690;
+}
+
+.filters input {
+  min-width: 0;
+  min-height: 41px;
+  width: 100%;
+  border: 1px solid #cedbd3;
+  border-radius: 7px;
+  color: var(--deep);
+  background: #fbfcfa;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: .875rem;
+}
+
+.filterError { color: #963a2d; margin-bottom: 10px; }
+.stats {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.stats > div, .summary > span {
+  border: 1px solid var(--line);
+  background: #fbfcfa;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.stats dt, .summary > span {
+  color: var(--subtle);
+  font-size: .8rem;
+}
+
+.stats dd { margin: 3px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.summary { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.summary strong { margin-left: 7px; color: var(--deep); }
+.funnel { display: grid; gap: 10px; padding: 0; margin: 0 0 18px; list-style: none; }
+.funnel li > div:first-child { display: flex; justify-content: space-between; gap: 10px; }
+.track { display: block; height: 7px; border-radius: 6px; background: #edf1ec; overflow: hidden; }
+.track > span { display: block; height: 100%; border-radius: inherit; background: #2b8171; }
+.funnel .track { height: 12px; margin-top: 3px; }
+
+.sankeyReadout {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 8px;
+  background: #edf5f0;
+  border: 1px solid #dcebe3;
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: #24594e;
+  font-size: .83rem;
+  font-weight: 650;
+}
+
+.sankeyReadout button { text-decoration: underline; cursor: pointer; }
+.sankeyScroll { max-width: 100%; overflow: auto; border: 1px solid var(--line); border-radius: 9px; background: #fcfdfa; }
+.sankeyScroll svg { display: block; width: 100%; height: 300px; }
+.sankeyScroll [role="button"] { cursor: pointer; }
+.sankeyScroll text {
+  font-size: 12px;
+  font-weight: 680;
+  fill: var(--deep);
+  paint-order: stroke;
+  stroke: #fcfdfa;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.journeyDetails { display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; margin-top: 20px; }
+.journeyDetails > div { min-width: 0; }
+.journeyDetails h3 { margin-bottom: 6px; }
+.chip { width: fit-content; font-size: .8rem; font-weight: 700; }
+.notice { padding: 13px; background: #f7f8f4; border-radius: 7px; color: var(--subtle); }
+.sectionBars { display: grid; gap: 3px; margin-bottom: 12px; }
+.sectionBars button {
+  display: grid;
+  grid-template-columns: 100px minmax(60px, 1fr) 95px;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  text-align: left;
+  cursor: pointer;
+  font-size: .84rem;
+}
+
+.sectionBars strong { justify-self: end; }
+.sectionBars button[aria-pressed="true"], .sectionTable tr[data-highlight] { background: var(--tint); }
+.segmentTable th, .segmentTable td { width: 33%; }
+.segmentTable th a { white-space: normal; }
+.segmentTable .track { max-width: 200px; margin-top: 4px; }
+.temporal { display: grid; gap: 8px; }
+.temporal > * { min-width: 0; }
+.intervalTable > div { max-height: 19rem; margin-top: 8px; }
+.demo { margin-top: 14px; padding: 13px; border-radius: 8px; background: #f7f8f4; }
+.demo summary, .intervalTable summary, .glossary dt { font-weight: 700; }
+.timeline { list-style: none; padding: 0; margin: 12px 0 0; }
+.timeline li { display: grid; grid-template-columns: 75px 29px auto; align-items: start; gap: 8px; }
+.timeline time, .timeline small { color: var(--subtle); }
+.timeline small { display: block; }
+.timelineIcon { display: grid; place-items: center; height: 27px; border-radius: 50%; background: var(--tint); color: var(--green); }
+.glossary { display: grid; gap: 12px; margin-top: 12px; }
+.glossary dd { margin: 3px 0 0; color: var(--subtle); }
+
+@media (max-width: 940px) {
+  .filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 670px) {
+  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .journeyDetails { grid-template-columns: 1fr; }
+  .segmentTable { min-width: 520px; }
+}
+
+@media (max-width: 380px) {
+  .sectionBars button { grid-template-columns: 82px minmax(36px, 1fr) 70px; font-size: .75rem; }
+}

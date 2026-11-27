@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Clock3 } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Clock3 } from "lucide-react";
 import { readReportFilters, type ReportSearchParams } from "@/lib/analytics/reporting/filters";
 import { getAnalyticsReport } from "@/lib/analytics/reporting/server";
 import { Dashboard } from "@/components/analytics/dashboard";
@@ -49,7 +50,17 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           <h1>Análise do convite</h1>
           <p>Acompanhe as visitas, as respostas de presença e as interações na praia.</p>
         </div>
-        <span className={styles.zone}><Clock3 aria-hidden="true" size={15} /> Horário de São Paulo</span>
+        <div>
+          <span className={styles.zone}><Clock3 aria-hidden="true" size={15} /> Horário de São Paulo</span>
+          <br />
+          <Link className={styles.inlineLink} href="/admin/analytics/behavioral" prefetch={false}>
+            Comportamento no convite <ArrowRight aria-hidden="true" size={15} />
+          </Link>
+          <br />
+          <Link className={styles.inlineLink} href="/admin/analytics/spatial" prefetch={false}>
+            Análise espacial da praia <ArrowRight aria-hidden="true" size={15} />
+          </Link>
+        </div>
       </div>
       <ReportFiltersForm filters={params.fields} now={now} error={params.error} />
       {result.report && params.filters && <Dashboard report={result.report} filters={params.filters} />}

@@ -11,7 +11,12 @@ function axisStep(max: number) {
   return magnitude * ([1, 2, 5, 10].find((step) => step * magnitude >= target) ?? 1);
 }
 
-export function TimeSeries({ data }: { data: ChartData }) {
+const readCount = (value: number | null) => value === null ? "Sem dado disponível" : number(value);
+
+export function TimeSeries({ data, description = "Visitantes e sessões são contados uma vez por intervalo." }: {
+  data: ChartData;
+  description?: string;
+}) {
   const id = useId();
   const chart = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(640);
@@ -31,7 +36,7 @@ export function TimeSeries({ data }: { data: ChartData }) {
     return () => observer.disconnect();
   }, []);
 
-  const highest = Math.max(...values);
+  const highest = Math.max(0, ...values.map((value) => value ?? 0));
   const step = axisStep(highest);
   const scaleMax = Math.max(step, Math.ceil(highest / step) * step);
   const left = number(scaleMax).length * 7 + 13;
@@ -42,8 +47,19 @@ export function TimeSeries({ data }: { data: ChartData }) {
   const x = (index: number) => last ? left + (index / last) * (right - left) : (left + right) / 2;
   const y = (value: number) => bottom - (value / scaleMax) * (bottom - top);
 
-  const line = values.map((value, index) => `${index === 0 ? "M" : "L"}${x(index)} ${y(value)}`).join(" ");
-  const area = `${line} L${x(last)} ${bottom} L${x(0)} ${bottom} Z`;
+  const segments: { first: number; last: number; line: string }[] = [];
+  values.forEach((value, index) => {
+    if (value === null) return;
+    const point = `${x(index)} ${y(value)}`;
+    const segment = segments.at(-1);
+    if (segment?.last === index - 1) {
+      segment.last = index;
+      segment.line += ` L${point}`;
+    } else {
+      segments.push({ first: index, last: index, line: `M${point}` });
+    }
+  });
+  const activeValue = active === null ? null : values[active];
   const labelCount = Math.min(values.length, Math.max(2, Math.min(8, Math.floor(width / 105))));
   const labels = Array.from({ length: labelCount }, (_, index) =>
     labelCount === 1 ? 0 : Math.round(last * index / (labelCount - 1)),
@@ -60,7 +76,7 @@ export function TimeSeries({ data }: { data: ChartData }) {
       <div className={styles.panelHeader}>
         <div>
           <h2 id={`${id}-title`}>Atividade ao longo do tempo</h2>
-          <p>Visitantes e sessões são contados uma vez por intervalo.</p>
+          <p>{description}</p>
         </div>
         <label className={styles.seriesPicker}>
           Série ou tipo de evento
@@ -86,13 +102,17 @@ export function TimeSeries({ data }: { data: ChartData }) {
               <text x={left - 9} y={y(value)} dy=".34em" textAnchor="end">{number(value)}</text>
             </g>
           ))}
-          <path d={area} fill={`url(#${id}-fill)`} />
-          <path d={line} stroke="#14766d" strokeWidth="2.5" strokeLinejoin="round" fill="none" />
-          {last === 0 && <circle cx={x(0)} cy={y(values[0])} r="4" fill="#14766d" />}
+          {segments.map(({ first, last, line }) => (
+            <g key={first}>
+              <path d={`${line} L${x(last)} ${bottom} L${x(first)} ${bottom} Z`} fill={`url(#${id}-fill)`} />
+              <path d={line} stroke="#14766d" strokeWidth="2.5" strokeLinejoin="round" fill="none" />
+              {first === last && <circle cx={x(first)} cy={y(values[first] ?? 0)} r="4" fill="#14766d" />}
+            </g>
+          ))}
           {active !== null && (
             <>
               <line x1={x(active)} x2={x(active)} y1={top} y2={bottom} stroke="#65817b" strokeDasharray="3 4" />
-              <circle cx={x(active)} cy={y(values[active])} r="5" fill="#14766d" stroke="white" strokeWidth="2" />
+              {activeValue !== null && <circle cx={x(active)} cy={y(activeValue)} r="5" fill="#14766d" stroke="white" strokeWidth="2" />}
             </>
           )}
           {labels.map((index) => (
@@ -107,16 +127,18 @@ export function TimeSeries({ data }: { data: ChartData }) {
             left: Math.max(0, Math.min(x(active) - 72, width - 174)),
           }}>
             <span>{data.buckets[active].full}</span>
-            <strong>{number(values[active])}</strong>
+            <strong>{readCount(activeValue)}</strong>
           </div>
         )}
       </div>
-      {highest === 0 && <p className={styles.note}>Sem registros para esta série no período.</p>}
+      {highest === 0 && <p className={styles.note}>{segments.length
+        ? "Sem registros para esta série no período."
+        : "Sem dados disponíveis para esta série no período."}</p>}
       {last > 0 && (
         <label className={styles.chartScrubber}>
           Explorar intervalos
           <input type="range" min="0" max={last} value={active ?? 0}
-            aria-valuetext={`${data.buckets[active ?? 0].full}, ${number(values[active ?? 0])}`}
+            aria-valuetext={`${data.buckets[active ?? 0].full}, ${readCount(values[active ?? 0])}`}
             onFocus={() => { setKeyboard(true); setSelected(active ?? 0); }}
             onBlur={() => { setKeyboard(false); setSelected(null); }}
             onChange={(event) => setSelected(event.target.valueAsNumber)} />
@@ -128,7 +150,7 @@ export function TimeSeries({ data }: { data: ChartData }) {
           <table>
             <thead><tr><th scope="col">Intervalo</th><th scope="col">{series.label}</th></tr></thead>
             <tbody>{data.buckets.map(({ full }, index) => (
-              <tr key={full}><th scope="row">{full}</th><td>{number(values[index])}</td></tr>
+              <tr key={full}><th scope="row">{full}</th><td>{readCount(values[index])}</td></tr>
             ))}</tbody>
           </table>
         </div>

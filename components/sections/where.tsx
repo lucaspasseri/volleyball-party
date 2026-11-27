@@ -80,6 +80,7 @@ export function Where() {
           )}
           <a
             href={location.mapsUrl}
+            data-analytics-link="map"
             target="_blank"
             rel="noreferrer"
             className="button button-outline"

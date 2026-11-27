@@ -1,5 +1,6 @@
 "use client";
 
+import { beachScene } from "@/lib/beach-art";
 import {
   useCallback,
   useEffect,
@@ -233,14 +234,14 @@ export function SceneViewport({
             {zoom === 1 && (
               <source
                 media="(max-width: 700px)"
-                srcSet="/beach/copacabana-small.webp"
+                srcSet={beachScene.smallImage}
               />
             )}
             <img
               ref={attachArt}
               className="beach-art"
-              src="/beach/copacabana.webp"
-              srcSet="/beach/copacabana-small.webp 1000w, /beach/copacabana.webp 1536w"
+              src={beachScene.image}
+              srcSet={`${beachScene.smallImage} 1000w, ${beachScene.image} ${beachScene.width}w`}
               sizes={
                 zoom > 1
                   ? "200vw"

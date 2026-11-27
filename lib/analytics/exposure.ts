@@ -1,15 +1,10 @@
 "use client";
 
 import { useEffect, type RefObject } from "react";
-import { getAnalyticsPreference, subscribeAnalyticsPreference, trackEvent } from "./client";
-import { invitationSections } from "./events";
+import { getAnalyticsPreference, subscribeAnalyticsPreference } from "./client";
 
-const minimumVisibleMs = 600;
-const visibleFraction = 0.5;
-
-export function exposureThreshold(targetHeight: number, viewportHeight: number, fraction = visibleFraction) {
-  return targetHeight > 0 ? fraction * Math.min(targetHeight, viewportHeight) / targetHeight : fraction;
-}
+import { exposureThreshold, minimumVisibleMs } from "./section-tracking";
+export { currentInvitationSection, exposureThreshold } from "./section-tracking";
 
 function observeExposure(target: HTMLElement, view: () => void) {
   if (typeof IntersectionObserver === "undefined") return;
@@ -82,26 +77,4 @@ export function useExposure(ref: RefObject<HTMLElement | null>, view: () => void
   useEffect(() => {
     if (ref.current) return observeExposure(ref.current, view);
   }, [ref, view]);
-}
-
-export function useInvitationExposure() {
-  useEffect(() => {
-    const dispose = invitationSections.map(section => {
-      const target = document.getElementById(section);
-      if (!target) return;
-      return observeExposure(target, () => {
-        trackEvent("section_viewed", {}, section);
-        if (section === "presenca") trackEvent("rsvp_section_viewed", {});
-      });
-    });
-    return () => dispose.forEach(stop => stop?.());
-  }, []);
-}
-
-export function currentInvitationSection() {
-  const midpoint = document.documentElement.clientHeight / 2;
-  return invitationSections.find(section => {
-    const box = document.getElementById(section)?.getBoundingClientRect();
-    return box && box.top <= midpoint && box.bottom > midpoint;
-  });
 }

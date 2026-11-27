@@ -26,6 +26,10 @@ const storedIdentitySchema = analyticsIdentitySchema.extend({
 });
 type StoredIdentity = z.infer<typeof storedIdentitySchema>;
 
+export function parseStoredIdentity(raw: string | null): StoredIdentity | undefined {
+  return raw === null ? undefined : storedIdentitySchema.safeParse(JSON.parse(raw)).data;
+}
+
 export function renewIdentity(
   stored: unknown,
   now: number,

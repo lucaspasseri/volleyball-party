@@ -229,7 +229,7 @@ export default function StickerGallery({
                   Usar esta figurinha
                 </button>
               ) : (
-                <a href="#presenca" className="button" onClick={onClose}>
+                <a href="#presenca" data-analytics-link="presenca" className="button" onClick={onClose}>
                   Confirmar presença para participar
                 </a>
               )}

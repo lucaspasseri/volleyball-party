@@ -1,14 +1,18 @@
 import { z } from "zod";
+import { beachScene } from "../beach-art";
 import { stickerCollections, stickerIds } from "../stickers";
 
 export const ANALYTICS_BATCH_SIZE = 20;
 export const ANALYTICS_BODY_BYTES = 8_192;
 export const ACTIVITY_INTERVAL_SECONDS = 15;
+export const ACTIVITY_INTERVAL_MS = ACTIVITY_INTERVAL_SECONDS * 1000;
 export const invitationSections = ["inicio", "quando", "onde", "como", "presenca", "expectativas"] as const;
 export type InvitationSection = (typeof invitationSections)[number];
+export const analyticsDevices = ["mobile", "desktop", "tablet", "unknown"] as const;
+export type AnalyticsDevice = (typeof analyticsDevices)[number];
 export const rsvpFailureCategories = ["validation", "session_expired", "invite_required", "rate_limited", "unavailable", "network", "sign_in"] as const;
 export type RsvpFailureCategory = (typeof rsvpFailureCategories)[number];
-export const playgroundScene = "copacabana-v1";
+export const playgroundScene = beachScene.id;
 
 export const analyticsIdentitySchema = z.strictObject({
   visitorId: z.uuidv4(),
@@ -30,14 +34,35 @@ const pageViewed = z.strictObject({
   name: z.literal("page_viewed"),
   properties: emptyProperties,
 });
-const sessionActivity = z.strictObject({
+export const activityIntervals = z.array(z.strictObject({
+  fromMs: z.number().int().min(1).max(ACTIVITY_INTERVAL_MS),
+  toMs: z.number().int().min(0).max(ACTIVITY_INTERVAL_MS - 1),
+  section: z.enum(invitationSections).optional(),
+})).min(1).max(16).refine(intervals => intervals.every((interval, index) =>
+  interval.fromMs > interval.toMs && (index === 0 || intervals[index - 1].toMs >= interval.fromMs)));
+
+const activityFields = {
   ...fields,
   id: z.uuidv4(),
   name: z.literal("session_activity"),
-  properties: z.strictObject({
-    activeSeconds: z.number().int().min(1).max(ACTIVITY_INTERVAL_SECONDS),
+};
+const sessionActivity = z.discriminatedUnion("version", [
+  z.strictObject({
+    ...activityFields,
+    properties: z.strictObject({
+      activeSeconds: z.number().int().min(1).max(ACTIVITY_INTERVAL_SECONDS),
+    }),
   }),
-});
+  z.strictObject({
+    ...activityFields,
+    version: z.literal(2),
+    properties: z.strictObject({
+      activeSeconds: z.number().int().min(0).max(ACTIVITY_INTERVAL_SECONDS),
+      intervals: activityIntervals,
+    }).refine(({ activeSeconds, intervals }) =>
+      activeSeconds === Math.floor(intervals.reduce((sum, span) => sum + span.fromMs - span.toMs, 0) / 1000)),
+  }),
+]);
 export const rsvpCompletedEventSchema = z.strictObject({
   ...fields,
   id: z.uuid({ version: "v8" }),
@@ -76,8 +101,11 @@ const browserEvents = [
   pageViewed,
   sessionActivity,
   behavior("section_viewed", emptyProperties, section),
+  behavior("section_revisited", emptyProperties, section),
+  behavior("calendar_clicked", emptyProperties, z.literal("quando")),
+  behavior("map_clicked", emptyProperties, z.literal("onde")),
   behavior("navigation_clicked", z.strictObject({
-    source: z.enum(["brand", "desktop", "mobile", "cta"]),
+    source: z.enum(["brand", "desktop", "mobile", "cta", "invitation"]),
     currentSection: section.optional(),
   }), section),
   behavior("confirmation_list_viewed", emptyProperties, rsvpSection),
@@ -103,6 +131,8 @@ const browserEvents = [
 ] as const;
 export const browserEventSchema = z.discriminatedUnion("name", browserEvents);
 export const analyticsEventSchema = z.discriminatedUnion("name", [...browserEvents, rsvpCompletedEventSchema]);
+export const analyticsEventNames = [...browserEvents, rsvpCompletedEventSchema].map(event =>
+  ("shape" in event ? event : event.options[0]).shape.name.value);
 export const analyticsBatchSchema = z.strictObject({
   events: z.array(browserEventSchema).min(1).max(ANALYTICS_BATCH_SIZE),
 });
@@ -111,7 +141,7 @@ export type BrowserEvent = z.infer<typeof browserEventSchema>;
 export type AnalyticsEvent = z.infer<typeof analyticsEventSchema>;
 export type RsvpCompletedEvent = z.infer<typeof rsvpCompletedEventSchema>;
 
-type SectionEvent = "section_viewed" | "navigation_clicked";
+type SectionEvent = "section_viewed" | "section_revisited" | "navigation_clicked";
 export type TrackEventInput = {
   [Name in BrowserEvent["name"]]: [
     name: Name,
@@ -121,7 +151,9 @@ export type TrackEventInput = {
 }[BrowserEvent["name"]];
 
 export function trackEventSection(name: BrowserEvent["name"], target?: InvitationSection): InvitationSection | undefined {
-  if (name === "section_viewed" || name === "navigation_clicked") return target;
+  if (name === "section_viewed" || name === "section_revisited" || name === "navigation_clicked") return target;
+  if (name === "calendar_clicked") return "quando";
+  if (name === "map_clicked") return "onde";
   if (name.startsWith("confirmation_list_") || name.startsWith("rsvp_")) return "presenca";
   if (name.startsWith("playground_") || name.startsWith("sticker_")) return "expectativas";
 }

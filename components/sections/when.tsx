@@ -58,6 +58,7 @@ export function When() {
           </div>
           <a
             href="/calendario"
+            data-analytics-link="calendar"
             download="volei-do-pesca.ics"
             className="button button-outline"
           >

@@ -225,6 +225,7 @@ export function RsvpExperience({
               <a
                 className="button button-coral beach-entry"
                 href="#expectativas"
+                data-analytics-link="expectativas"
               >
                 <Sparkles size={18} />
                 Escolher meu lugar na praia!

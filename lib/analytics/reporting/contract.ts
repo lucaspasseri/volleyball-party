@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { analyticsEventSchema, invitationSections } from "../events";
+import { analyticsEventNames, invitationSections } from "../events";
 
-export const reportEventNames = z.enum(analyticsEventSchema.options.map((event) => event.shape.name.value));
+export const reportEventNames = z.enum(analyticsEventNames);
 export type ReportEventName = z.infer<typeof reportEventNames>;
 
 const count = z.number().int().nonnegative();

@@ -120,7 +120,7 @@ Install the browser once with `npx playwright install chromium`. For the databas
 
 ## Migrations and deployment
 
-Organizers can open **Análise do convite** from **Lista do organizador** or visit `/admin/analytics` after signing in. Apply migration 009 before deploying the dashboard. [Analytics roadmap and operator guide](docs/ANALYTICS.md) · [Metric dictionary](docs/ANALYTICS-METRICS.md)
+Organizers can open **Análise do convite** from **Lista do organizador** or visit `/admin/analytics` after signing in. Open **Análise espacial da praia** there or visit `/admin/analytics/spatial` to explore sticker placement heatmaps, popularity, and zone-to-zone moves on the Copacabana artwork. Open **Comportamento no convite** or visit `/admin/analytics/behavioral` for section engagement, ordered funnels, journeys and visitor segments. Apply migrations 009 through 011 before deploying the dashboards. [Behavioral analytics and demo](docs/ANALYTICS-BEHAVIORAL.md) [Analytics roadmap and operator guide](docs/ANALYTICS.md) · [Metric dictionary](docs/ANALYTICS-METRICS.md) · [Spatial analytics and synthetic demo](docs/ANALYTICS-SPATIAL.md)
 
 The numbered SQL files in `db/` are the migration history. Append the next numbered file when the schema changes. The runner takes a transaction lock, checks the target database and records SHA-256 checksums. Replaying an up-to-date database leaves existing responses and placements in place. A pre-history installation needs a schema and initialization-data comparison against a clean database before using `--baseline NNN_name.sql`. [Migration runner](scripts/migrate.mjs)
 

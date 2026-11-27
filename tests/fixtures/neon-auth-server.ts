@@ -209,6 +209,10 @@ async function handle(
       const body = await read();
       if (body.analyticsReportSample)
         await db.query(await readFile(new URL("./analytics-report.sql", import.meta.url), "utf8"));
+      if (body.analyticsSpatialSample || body.analyticsBehavioralSample)
+        await db.query(await readFile(new URL("./analytics-spatial.sql", import.meta.url), "utf8"));
+      if (body.analyticsBehavioralSample)
+        await db.query(await readFile(new URL("./analytics-behavioral.sql", import.meta.url), "utf8"));
       if (body.nextOrganizer) nextActor = organizer;
       if (body.nextGuest) nextActor = secondGuest;
       if (body.revokeSessions) tokens.clear();

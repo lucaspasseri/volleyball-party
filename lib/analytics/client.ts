@@ -1,14 +1,16 @@
 "use client";
 
 import {
-  ACTIVITY_INTERVAL_SECONDS,
+  ACTIVITY_INTERVAL_MS,
   ANALYTICS_BATCH_SIZE,
   ANALYTICS_BODY_BYTES,
   browserEventSchema,
+  invitationSections,
   sessionEventKey,
   trackEventSection,
   type AnalyticsIdentity,
   type BrowserEvent,
+  type InvitationSection,
   type TrackEventInput,
 } from "./events";
 import {
@@ -16,14 +18,16 @@ import {
   ANALYTICS_PREFERENCE_COOKIE,
   ANALYTICS_PREFERENCE_SECONDS,
   parsePreference,
+  parseStoredIdentity,
   renewIdentity,
   sessionIdleMs,
   type AnalyticsPreference,
 } from "./identity";
+import { createSectionTracker, currentInvitationSection } from "./section-tracking";
 
 const PREFERENCE_CHANGE = "pesca-analytics-preference";
 const SESSION_EVENTS_KEY = "pesca_analytics_session_events_v1";
-const SAMPLE_MS = ACTIVITY_INTERVAL_SECONDS * 1000;
+const SAMPLE_MS = ACTIVITY_INTERVAL_MS;
 const ENGAGEMENT_IDLE_MS = 60_000;
 const SESSION_IDLE_MS = sessionIdleMs(process.env.NEXT_PUBLIC_ANALYTICS_SESSION_IDLE_MINUTES);
 const queue: BrowserEvent[] = [];
@@ -92,13 +96,7 @@ export function setAnalyticsPreference(preference: AnalyticsPreference) {
 function renewBrowserIdentity(onceKey?: string) {
   if (getAnalyticsPreference() !== "allow") return;
   try {
-    const raw = localStorage.getItem(ANALYTICS_IDENTITY_KEY);
-    let stored: unknown;
-    try {
-      stored = raw === null ? undefined : JSON.parse(raw);
-    } catch {
-      // A malformed entry is replaced with fresh identifiers.
-    }
+    const stored = currentIdentity();
     const identity = renewIdentity(stored, Date.now(), SESSION_IDLE_MS, () => crypto.randomUUID());
     const prefix = `${identity.sessionId}|`;
     const markers = onceKey ? localStorage.getItem(SESSION_EVENTS_KEY) : null;
@@ -119,6 +117,14 @@ function renewBrowserIdentity(onceKey?: string) {
     };
   } catch {
     // Analytics stays optional when storage or secure random identifiers are unavailable.
+  }
+}
+
+function currentIdentity() {
+  try {
+    return parseStoredIdentity(localStorage.getItem(ANALYTICS_IDENTITY_KEY));
+  } catch {
+    // A malformed entry is replaced when the next event is tracked.
   }
 }
 
@@ -196,7 +202,7 @@ export function trackEvent(...[name, properties, target]: TrackEventInput): bool
       ...(section ? { section } : {}),
       occurredAt: new Date().toISOString(),
       pagePath: "/",
-      version: 1,
+      version: name === "session_activity" && "intervals" in properties ? 2 : 1,
     });
     if (!event.success) return false;
     queue.push(event.data);
@@ -212,15 +218,68 @@ export function startInvitationAnalytics() {
   let active = false;
   let sampledAt = performance.now();
   let lastInteraction = sampledAt;
+  let section: InvitationSection | undefined;
+  let session = currentIdentity()?.sessionId;
+  const spans: { start: number; end: number; section?: InvitationSection }[] = [];
+
+  function capture(now: number) {
+    const start = Math.round(sampledAt);
+    const end = Math.round(Math.min(now, lastInteraction + ENGAGEMENT_IDLE_MS));
+    sampledAt = now;
+    if (!active || end <= start || now - start > 2 * SAMPLE_MS) return;
+    const previous = spans.at(-1);
+    if (previous?.end === start && previous.section === section) previous.end = end;
+    else spans.push({ start, end, section });
+    if (spans.length === 16) publish(now);
+  }
+
+  function publish(now: number) {
+    if (!spans.length) return;
+    const end = Math.round(now);
+    const intervals = spans.splice(0).flatMap(span => {
+      const fromMs = Math.min(ACTIVITY_INTERVAL_MS, end - span.start);
+      const toMs = end - span.end;
+      return fromMs > toMs ? [{ fromMs, toMs, ...(span.section ? { section: span.section } : {}) }] : [];
+    });
+    if (getAnalyticsPreference() !== "allow") return;
+    const stored = currentIdentity();
+    if (!stored || stored.sessionId !== session || Date.now() - stored.lastActivityAt >= SESSION_IDLE_MS) return;
+    const activeSeconds = Math.floor(intervals.reduce((sum, span) => sum + span.fromMs - span.toMs, 0) / 1000);
+    if (intervals.length) trackEvent("session_activity", { activeSeconds, intervals });
+  }
 
   function sample(now: number) {
-    const elapsed = now - sampledAt;
-    const engaged = Math.min(now, lastInteraction + ENGAGEMENT_IDLE_MS) - sampledAt;
-    sampledAt = now;
-    // Skip long gaps when the browser suspended the tab or device.
-    if (!active || elapsed > 2 * SAMPLE_MS) return;
-    const seconds = Math.min(ACTIVITY_INTERVAL_SECONDS, Math.floor(engaged / 1000));
-    if (seconds > 0) trackEvent("session_activity", { activeSeconds: seconds });
+    capture(now);
+    publish(now);
+  }
+
+  function view(target: InvitationSection, returning: boolean) {
+    const first = trackEvent("section_viewed", {}, target);
+    if (target === "presenca") trackEvent("rsvp_section_viewed", {});
+    if (first || !returning || getAnalyticsPreference() !== "allow") return;
+    const stored = currentIdentity();
+    try {
+      const marker = localStorage.getItem(SESSION_EVENTS_KEY)?.split("|");
+      if (marker?.[0] === stored?.sessionId && marker?.includes(`section_viewed:${target}`)) {
+        trackEvent("section_revisited", {}, target);
+      }
+    } catch {
+      // A revisit requires an observed first exposure.
+    }
+  }
+
+  const tracker = createSectionTracker(view, target => {
+    capture(performance.now());
+    section = target;
+  });
+
+  function syncSession() {
+    const before = session;
+    session = getAnalyticsIdentity()?.sessionId;
+    if (session !== before) {
+      spans.length = 0;
+      if (section && session) view(section, false);
+    }
   }
 
   function sync() {
@@ -228,27 +287,49 @@ export function startInvitationAnalytics() {
     const allowed = getAnalyticsPreference() === "allow";
     const visible = document.visibilityState === "visible";
     const nextActive = allowed && visible && document.hasFocus();
-    if (!allowed) clearPendingEvents();
+    if (!allowed) {
+      clearPendingEvents();
+      spans.length = 0;
+    }
     if (active && !nextActive) sample(now);
+    if (allowed && visible && !pageViewed) pageViewed = trackEvent("page_viewed", {});
     if (!active && nextActive) {
+      syncSession();
       sampledAt = now;
       lastInteraction = now;
     }
     active = nextActive;
-    if (allowed && visible && !pageViewed) pageViewed = trackEvent("page_viewed", {});
+    tracker.sync(visible, allowed);
     if (!visible) flush(true);
   }
 
   function markInteraction(event: Event) {
     if (!active || !event.isTrusted) return;
     const now = performance.now();
-    if (now - lastInteraction >= ENGAGEMENT_IDLE_MS) sample(now);
+    if (now - lastInteraction >= ENGAGEMENT_IDLE_MS) {
+      sample(now);
+      syncSession();
+    }
     lastInteraction = now;
+  }
+
+  function invitationLink(event: MouseEvent) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey ||
+        event.altKey || getAnalyticsPreference() !== "allow" || !(event.target instanceof Element)) return;
+    const link = event.target.closest<HTMLElement>("a[data-analytics-link]")?.dataset.analyticsLink;
+    if (link === "calendar") trackEvent("calendar_clicked", {});
+    if (link === "map") trackEvent("map_clicked", {});
+    const target = invitationSections.find(candidate => candidate === link);
+    if (target) {
+      const currentSection = currentInvitationSection();
+      trackEvent("navigation_clicked", { source: "invitation", ...(currentSection ? { currentSection } : {}) }, target);
+    }
   }
 
   function hide() {
     sample(performance.now());
     active = false;
+    tracker.sync(false, getAnalyticsPreference() === "allow");
     flush(true);
   }
 
@@ -260,6 +341,7 @@ export function startInvitationAnalytics() {
   window.addEventListener("blur", sync);
   window.addEventListener("pagehide", hide);
   window.addEventListener("pageshow", sync);
+  document.addEventListener("click", invitationLink);
   const interval = window.setInterval(() => sample(performance.now()), SAMPLE_MS);
   sync();
 
@@ -269,6 +351,9 @@ export function startInvitationAnalytics() {
     window.removeEventListener("blur", sync);
     window.removeEventListener("pagehide", hide);
     window.removeEventListener("pageshow", sync);
+    document.removeEventListener("click", invitationLink);
     window.clearInterval(interval);
+    active = false;
+    tracker.sync(false, false);
   };
 }

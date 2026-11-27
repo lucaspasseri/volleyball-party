@@ -36,9 +36,10 @@ export async function saveRsvp(
           process.env.ANALYTICS_RSVP_SECRET,
         );
         if (event) {
+          const attendanceConfirmed = result.rsvp.attendance_status === "going";
           after(async () => {
             try {
-              await insertRsvpCompleted(event);
+              await insertRsvpCompleted(event, attendanceConfirmed);
             } catch {
               console.warn("Não foi possível registrar a métrica de confirmação.");
             }

@@ -4,7 +4,7 @@ import { eventLabels } from "./metrics";
 
 export type ChartData = {
   buckets: { short: string; full: string }[];
-  series: { id: string; label: string; values: number[] }[];
+  series: { id: string; label: string; values: (number | null)[] }[];
 };
 
 export function prepareChart(report: AnalyticsReport, grain: ReportFilters["grain"]): ChartData {

@@ -4,6 +4,9 @@ import { reportEventNames, type AnalyticsReport, type ReportEventName } from "./
 export const eventLabels = {
   page_viewed: "Visualizações da página",
   session_activity: "Amostras de atividade",
+  section_revisited: "Retornos à seção",
+  calendar_clicked: "Cliques no calendário",
+  map_clicked: "Cliques no mapa",
   section_viewed: "Exposições a seções",
   navigation_clicked: "Cliques de navegação",
   confirmation_list_viewed: "Exposições à lista",

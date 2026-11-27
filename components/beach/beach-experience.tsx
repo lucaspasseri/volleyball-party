@@ -214,7 +214,7 @@ export function BeachExperience({
           <MapPin size={17} />
           <span>
             Quer aparecer por aqui?{" "}
-            <a href="#presenca">Confirme sua presença.</a>
+            <a href="#presenca" data-analytics-link="presenca">Confirme sua presença.</a>
           </span>
         </p>
       )}

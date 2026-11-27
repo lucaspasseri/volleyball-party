@@ -63,13 +63,14 @@ export function Hero() {
           <motion.div className="hero-actions" variants={entrance}>
             <motion.a
               href="#presenca"
+              data-analytics-link="presenca"
               className="button button-coral"
               whileHover={{ y: -3, rotate: -1 }}
               whileTap={{ scale: 0.97 }}
             >
               Confirmar presença <Plus size={19} />
             </motion.a>
-            <a href="#quando" className="text-link">
+            <a href="#quando" data-analytics-link="quando" className="text-link">
               Explorar a festa{" "}
               <span className="small-wave" aria-hidden="true">
                 〰

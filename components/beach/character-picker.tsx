@@ -266,7 +266,7 @@ export default function CharacterPicker({
             Adicionar ao cenário
           </button>
         ) : (
-          <a className="button" href="#presenca" onClick={onClose}>
+          <a className="button" href="#presenca" data-analytics-link="presenca" onClick={onClose}>
             Confirmar presença para participar
           </a>
         )}
