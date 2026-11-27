@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
     if (result.status === "pending") return fail(409, "publication_pending");
     if (result.status === "too-large") return fail(422, "report_too_large");
     const { artifact } = result;
-    const { target, from, to } = artifact.metadata;
+    const { target, from, to, event } = artifact.metadata;
     const csv = request.nextUrl.searchParams.get("formato") === "csv";
     const extension = csv ? "csv" : "json";
     const body = csv ? serializeCsv(artifact.tables[0]) : JSON.stringify(artifact);
@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
       headers: {
         ...privateHeaders,
         "Content-Type": csv ? "text/csv; charset=utf-8" : "application/json; charset=utf-8",
-        "Content-Disposition": `attachment; filename="${target}-${from}-${to}.${extension}"`,
+        "Content-Disposition": `attachment; filename="${target}-${event.id}-${from}-${to}.${extension}"`,
         "X-Analytics-Metadata": Buffer.from(JSON.stringify(artifact.metadata)).toString("base64url"),
       },
     });

@@ -12,7 +12,7 @@ import shared from "../report.module.css";
 import styles from "./studio.module.css";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Data Studio — Vôlei do Pesca", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Data Studio", robots: { index: false, follow: false } };
 
 const inform = new Intl.DateTimeFormat("pt-BR", { timeZone: reportZone, dateStyle: "short", timeStyle: "medium" });
 const timestamp = (value: string | null) => value ? inform.format(new Date(value)) : "—";
@@ -65,6 +65,7 @@ function History({ runs }: { runs: StudioStatus["runs"] }) {
   return (
     <section className={shared.panel} aria-labelledby="data-runs">
       <h2 id="data-runs">Histórico do pipeline</h2>
+      <p className={styles.note}>As execuções e seus totais abrangem todos os eventos.</p>
       {!runs.length ? <p className={styles.note}>Nenhuma execução registrada.</p> : (
         <div className={styles.runs}>
           {runs.map(run => (

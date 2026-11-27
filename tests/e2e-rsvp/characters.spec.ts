@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { currentEvent } from "../fixtures/event";
 import { ANALYTICS_PREFERENCE_COOKIE } from "../../lib/analytics/identity";
 
 const mock = "http://127.0.0.1:54326";
@@ -140,7 +141,7 @@ test("two guests customize, publish, revisit and withdraw their characters from 
       .click();
     await place(second, "Mar");
     expect(
-      (await second.request.delete(photo, { headers: { origin } })).status(),
+      (await second.request.delete(photo, { headers: { origin, "x-event-id": currentEvent.id } })).status(),
     ).toBe(404);
     await page.reload();
     const camera = page.locator(".beach-camera");

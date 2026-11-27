@@ -12,14 +12,15 @@ function integer(value, name, maximum) {
 async function run() {
   const { positionals, values: options } = parseArgs({
     allowPositionals: true,
-    options: { event: { type: "string" }, limit: { type: "string" }, apply: { type: "boolean" } },
+    options: { "event-id": { type: "string" }, event: { type: "string" }, limit: { type: "string" }, apply: { type: "boolean" } },
   });
   const [environment, command] = positionals;
   if (positionals.length !== 2 || !["dev", "production"].includes(environment) ||
     !["recent", "counts", "cleanup"].includes(command) ||
     (options.event !== undefined && (command === "cleanup" || !/^[a-z][a-z0-9_]{0,63}$/.test(options.event))) ||
+    (options["event-id"] !== undefined && (command === "cleanup" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(options["event-id"]))) ||
     (options.limit !== undefined && command !== "recent") || (options.apply && command !== "cleanup")) {
-    throw new Error("Usage: analytics dev|production recent [--event name] [--limit N] | counts [--event name] | cleanup [--apply]");
+    throw new Error("Usage: analytics dev|production recent [--event name] [--event-id uuid] [--limit N] | counts [--event name] [--event-id uuid] | cleanup [--apply]");
   }
   const variable = environment === "production" ? "ADMIN_DATABASE_URL" : "DEV_ADMIN_DATABASE_URL";
   const connectionString = process.env[variable];
@@ -36,20 +37,26 @@ async function run() {
     await client.query("SET lock_timeout = '5s'");
     await client.query("SET statement_timeout = '30s'");
     const filter = options.event ?? null;
+    const eventId = options["event-id"] ?? null;
+    if (eventId && !(await client.query("select 1 from pesca.events where id = $1", [eventId])).rowCount) {
+      throw new Error("Unknown event ID.");
+    }
     switch (command) {
       case "recent": {
         const { rows } = await client.query(`
           SELECT * FROM pesca.analytics_events WHERE ($1::text IS NULL OR name = $1)
-          ORDER BY ingested_at DESC, id DESC LIMIT $2
-        `, [filter, limit]);
+            AND event_id = coalesce($2::uuid, pesca.current_event_id())
+          ORDER BY ingested_at DESC, id DESC LIMIT $3
+        `, [filter, eventId, limit]);
         console.log(JSON.stringify(rows, null, 2));
         break;
       }
       case "counts": {
         const { rows } = await client.query(`
           SELECT name, count(*) FROM pesca.analytics_events
-          WHERE ($1::text IS NULL OR name = $1) GROUP BY name ORDER BY name
-        `, [filter]);
+          WHERE ($1::text IS NULL OR name = $1)
+            AND event_id = coalesce($2::uuid, pesca.current_event_id()) GROUP BY name ORDER BY name
+        `, [filter, eventId]);
         console.log(JSON.stringify(rows, null, 2));
         break;
       }

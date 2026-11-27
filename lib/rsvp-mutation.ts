@@ -58,6 +58,8 @@ export async function persistRsvp(
       };
     if (!response.data.ok || !response.data.rsvp) {
       const failures = new Map<string, [RsvpFailureCategory, string]>([
+        ["stale_event", ["unavailable", "O evento mudou. Recarregue a página antes de responder."]],
+        ["closed", ["unavailable", "As confirmações para este evento estão encerradas."]],
         ["rate_limited", ["rate_limited", "Muitas tentativas em pouco tempo. Espere um minuto e tente de novo."]],
         ["invite_required", ["invite_required", "Confira o código que veio com seu convite."]],
         ["invalid_input", ["validation", "Confira os campos do formulário e tente de novo."]],

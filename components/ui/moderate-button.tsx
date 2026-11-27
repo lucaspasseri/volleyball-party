@@ -3,9 +3,11 @@ import { useState, useTransition } from "react";
 import { moderateRsvp } from "@/app/actions/organizer";
 
 export function ModerateButton({
+  eventId,
   id,
   hidden,
 }: {
+  eventId: string;
   id: string;
   hidden: boolean;
 }) {
@@ -19,7 +21,7 @@ export function ModerateButton({
         onClick={() =>
           startTransition(async () => {
             try {
-              setMessage((await moderateRsvp({ id, hidden: !hidden })).message);
+              setMessage((await moderateRsvp({ eventId, id, hidden: !hidden })).message);
             } catch {
               setMessage("Falha de conexão. Tente novamente.");
             }

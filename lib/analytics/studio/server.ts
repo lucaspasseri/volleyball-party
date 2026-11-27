@@ -91,7 +91,7 @@ async function loadArtifact(query: Query, actor: string, params: StudioParams) {
   const parameters = { target, from, to, timezone: reportZone, filters: appliedFilters(params) };
   const schemaVersion = datasetVersion;
   const metadata = {
-    ...parameters, schemaVersion, metricVersion, generatedAt: new Date().toISOString(),
+    ...parameters, event: source.event, schemaVersion, metricVersion, generatedAt: new Date().toISOString(),
     observedAt: source.observedAt, latestReceipt: source.latestReceipt,
     publicationCheckpoint: source.checkpoint, publishedAt: source.publishedAt,
     limitations: target === "daily" || target === "lifecycle"
@@ -101,14 +101,14 @@ async function loadArtifact(query: Query, actor: string, params: StudioParams) {
         : target === "spatial" || target === "cells"
           ? ["Layout-specific grid with small-cohort suppression. Latest cells require a retained placement key."]
           : ["Observed, consented activity only. Section counts use the overview report cohort and attribution rules."],
-    sourceVersion: target === "daily" ? "analytics_daily/1"
+    sourceVersion: target === "daily" ? "analytics_daily/2"
       : target === "conversion" || target === "funnel" ? "analytics_behavioral_source_v2"
       : target === "spatial" || target === "cells" ? "analytics_spatial_report"
-      : "analytics_report/017",
+      : "analytics_report/020",
     snapshot: target === "daily" ? "published" : "live",
     behavioralCutoff, idleMs,
     rowCount: data.tables.reduce((total, table) => total + table.rows.length, 0),
-    contentSha256: contentHash({ parameters, schemaVersion, metricVersion, data }),
+    contentSha256: contentHash({ parameters, event: source.event, schemaVersion, metricVersion, data }),
   };
   return { status: "ready" as const, artifact: { metadata, ...data }, chart };
 }

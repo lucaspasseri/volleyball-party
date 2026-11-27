@@ -36,7 +36,8 @@ const event = (client, id, visitor, session, at, name = "page_viewed", section =
   [id, name, visitor, session, at, section, JSON.stringify(properties), schema]);
 const uid = () => randomUUID();
 const expectedDay = (day, events, visitors, sessions, counts, interactors = 0) => ({
-  day, visitors, events, sessions, event_counts: counts, playground_interactors: interactors,
+  day, event_id: "8a000000-0000-4000-8000-000000000001", visitors, events, sessions,
+  event_counts: counts, playground_interactors: interactors,
 });
 const cli = (args, override = {}) => spawnSync(process.execPath, ["scripts/analytics-pipeline.mjs", "dev", ...args], {
   encoding: "utf8", env: { ...process.env, ANALYTICS_PIPELINE_DATABASE_URL: connectionString, ...override },

@@ -7,33 +7,33 @@ import {
 } from "lucide-react";
 import { SunDoodle, Wave } from "@/components/illustrations/beach";
 import { Reveal } from "@/components/motion/reveal";
-import { event, hoursLabel } from "@/lib/event";
+import { courtInstructions, formatEvent, type Event } from "@/lib/event";
 
-const activities = [
-  {
-    Icon: BallIcon,
-    label: "Bola pra cima!",
-    detail: event.copy.courts,
-    note: `DUAS QUADRAS · ${hoursLabel.toUpperCase()}`,
-    color: "yellow",
-  },
-  {
-    Icon: Tent,
-    label: "Sombra e água fresca.",
-    detail: event.copy.shade,
-    note: "GAZEBO + COOLERS",
-    color: "mint",
-  },
-  {
-    Icon: Sun,
-    label: "Vem no modo verão.",
-    detail: event.copy.bring,
-    note: "ROUPA DE PRAIA + PROTETOR",
-    color: "coral",
-  },
-];
-
-export function How() {
+export function How({ event }: { event: Event }) {
+  const { hoursLabel } = formatEvent(event);
+  const activities = [
+    {
+      Icon: BallIcon,
+      label: "Bola pra cima!",
+      detail: courtInstructions(event),
+      note: `${event.court_count ? `${event.court_count} ${event.court_count === 1 ? "QUADRA" : "QUADRAS"} · ` : ""}${hoursLabel.toUpperCase()}`,
+      color: "yellow",
+    },
+    {
+      Icon: Tent,
+      label: "Sombra e água fresca.",
+      detail: event.shade_message,
+      note: "HIDRATAÇÃO",
+      color: "mint",
+    },
+    {
+      Icon: Sun,
+      label: "Vem no modo verão.",
+      detail: event.bring_message,
+      note: "O QUE LEVAR",
+      color: "coral",
+    },
+  ];
   return (
     <section
       id="como"
@@ -50,7 +50,7 @@ export function How() {
             </h2>
           </div>
           <p>
-            {event.copy.intro}
+            {event.welcome_message}
             <br />
             <span>O resto é deixar o verão acontecer.</span>
           </p>

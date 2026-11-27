@@ -79,7 +79,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). With the database and auth values blank, you can browse the full invitation, explore the map and try the sticker album. The RSVP section explains that confirmations are unavailable. For an end-to-end run with synthetic guests and no cloud account, use `npm run test:e2e:rsvp` as described below.
+Open [localhost:3000](http://localhost:3000) after configuring a migrated database. The invitation loads its active event from PostgreSQL. Auth can remain blank for a local invitation and sticker album with RSVP unavailable. The browser suites below provision disposable databases and require no cloud account. [Event configuration and reuse](docs/EVENTS.md)
 
 ### Guest accounts and database
 
@@ -117,7 +117,7 @@ Event details live in `lib/event.ts`. The section components are in `components/
 | `npm run analytics:benchmark` | Compares analytics queries on disposable synthetic datasets. |
 | `npm test` | Node test runner with `tsx`. Calendar, weather, RSVP, CSV, scene geometry, asset inventory, portrait processing and publication restrictions. |
 | `npm run test:db` | Applies and replays migrations in a fresh PostgreSQL cluster, then checks visibility, grants, authorized writes and placement compatibility. |
-| `npm run test:e2e` | Desktop and mobile Chromium journeys through navigation, calendar, weather states, responsive layout and the invitation without credentials. |
+| `npm run test:e2e` | Desktop and mobile Chromium journeys through navigation, calendar, weather states, responsive layout and the invitation with isolated PostgreSQL and no Auth credentials. |
 | `npm run test:e2e:rsvp` | The actual auth SDK and a local identity fixture, backed by another disposable PostgreSQL cluster. Covers RSVP edits, private and shared placements, touch, keyboard, portrait withdrawal, moderation and error recovery. |
 | `npm run build` | Optimized Next.js build. Use `npm start` to serve it locally. |
 
@@ -125,7 +125,7 @@ Install the browser once with `npx playwright install chromium`. For the databas
 
 ## Migrations and deployment
 
-Organizers can open **Análise do convite** from **Lista do organizador** or visit `/admin/analytics` after signing in. Open **Análise espacial da praia** there or visit `/admin/analytics/spatial` to explore sticker placement heatmaps, popularity, and zone-to-zone moves on the Copacabana artwork. Open **Comportamento no convite** or visit `/admin/analytics/behavioral` for section engagement, ordered funnels, journeys and visitor segments. Apply migrations through 017 before deploying the current dashboards. **Data Studio** at `/admin/analytics/data` shows pipeline history, dataset lineage, previews, exports and reports. **Estado das métricas** opens the organizer-only readiness and freshness check. [Behavioral analytics and demo](docs/ANALYTICS-BEHAVIORAL.md) [Analytics roadmap and operator guide](docs/ANALYTICS.md) · [Metric dictionary](docs/ANALYTICS-METRICS.md) · [Spatial analytics and synthetic demo](docs/ANALYTICS-SPATIAL.md) · [Reliability implementation report](docs/analytics/implementation-report.md) · [Data engineering implementation report](docs/analytics/data-engineering-report.md)
+Organizers can open **Análise do convite** from **Lista do organizador** or visit `/admin/analytics` after signing in. Open **Análise espacial da praia** there or visit `/admin/analytics/spatial` to explore sticker placement heatmaps, popularity, and zone-to-zone moves on the Copacabana artwork. Open **Comportamento no convite** or visit `/admin/analytics/behavioral` for section engagement, ordered funnels, journeys and visitor segments. Apply migrations through 020 before deploying the event-scoped dashboards. **Data Studio** at `/admin/analytics/data` shows pipeline history, dataset lineage, previews, exports and reports. **Estado das métricas** opens the organizer-only readiness and freshness check. [Behavioral analytics and demo](docs/ANALYTICS-BEHAVIORAL.md) [Analytics roadmap and operator guide](docs/ANALYTICS.md) · [Metric dictionary](docs/ANALYTICS-METRICS.md) · [Spatial analytics and synthetic demo](docs/ANALYTICS-SPATIAL.md) · [Reliability implementation report](docs/analytics/implementation-report.md) · [Data engineering implementation report](docs/analytics/data-engineering-report.md)
 
 The numbered SQL files in `db/` are the migration history. Append the next numbered file when the schema changes. The runner takes a transaction lock, checks the target database and records SHA-256 checksums. Replaying an up-to-date database leaves existing responses and placements in place. A pre-history installation needs a schema and initialization-data comparison against a clean database before using `--baseline NNN_name.sql`. [Migration runner](scripts/migrate.mjs)
 

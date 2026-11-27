@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth/server";
 
 const sessionProxy = auth?.middleware({
   publicRoutes: [
-    "/", "/auth/callback", "/organizador", "/admin/analytics", "/admin/analytics/spatial",
+    "/", "/auth/callback", "/organizador", "/admin/event", "/admin/analytics", "/admin/analytics/spatial",
     "/admin/analytics/behavioral", "/admin/analytics/data", "/api/analytics/export",
   ],
 });
@@ -21,7 +21,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/", "/auth/callback", "/organizador/:path*", "/admin/analytics", "/admin/analytics/spatial",
+    "/", "/auth/callback", "/organizador/:path*", "/admin/event", "/admin/analytics", "/admin/analytics/spatial",
     "/admin/analytics/behavioral", "/admin/analytics/data", "/api/analytics/export",
   ],
 };

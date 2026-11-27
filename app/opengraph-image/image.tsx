@@ -1,11 +1,10 @@
 import { ImageResponse } from "next/og";
-import { compactDate, dateLabel, event, startHour } from "@/lib/event";
+import { formatEvent, formatLocation, type Event } from "@/lib/event";
 
-export const alt = `${event.name} — ${event.age} anos. ${dateLabel}, às ${startHour}, em Copacabana.`;
-export const size = { width: 1200, height: 630 };
-export const contentType = "image/png";
-
-export default function Image() {
+export function invitationImage(event: Event) {
+  const { compactDate, startHour } = formatEvent(event);
+  const { region } = formatLocation(event);
+  const [first, ...rest] = event.name.toUpperCase().split(" ");
   return new ImageResponse(
     <div
       style={{
@@ -26,17 +25,18 @@ export default function Image() {
       <div
         style={{
           display: "flex",
-          fontSize: 104,
+          fontSize: event.name.length > 30 ? 65 : 104,
+          maxWidth: 745,
+          flexDirection: "column",
           fontWeight: 900,
           lineHeight: 1,
         }}
       >
-        VÔLEI
-        <br />
-        DO PESCA!
+        <span>{first}</span>
+        <span>{rest.join(" ")}!</span>
       </div>
       <div style={{ display: "flex", marginTop: 35, fontSize: 28 }}>
-        {compactDate} · {startHour.toUpperCase()} · COPACABANA, RJ
+        {compactDate} · {startHour.toUpperCase()} · {region.toUpperCase()}
       </div>
       <div
         style={{
@@ -69,6 +69,6 @@ export default function Image() {
         }}
       />
     </div>,
-    size,
+    { width: 1200, height: 630, headers: { "Cache-Control": "no-store" } },
   );
 }

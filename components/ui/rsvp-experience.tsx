@@ -5,7 +5,7 @@ import { useRef, useState, useTransition, type FormEvent } from "react";
 import { Check, LogOut, ShieldCheck, Sparkles } from "lucide-react";
 import { saveRsvp } from "@/app/actions/rsvp";
 import { signInWithGoogle, signOut } from "@/app/actions/auth";
-import { getAnalyticsIdentity, getAnalyticsPreference, trackEvent } from "@/lib/analytics/client";
+import { getAnalyticsIdentity, getAnalyticsPreference, trackEventFor } from "@/lib/analytics/client";
 import {
   attendanceOptions,
   contributions,
@@ -15,17 +15,18 @@ import {
   type RsvpView,
 } from "@/lib/rsvp";
 
-function startRsvp() {
-  trackEvent("rsvp_started", {});
-}
-
 export function RsvpExperience({
   view,
+  eventId,
+  accepting,
   authNotice,
 }: {
   view: RsvpView;
+  eventId: string;
+  accepting: boolean;
   authNotice?: string;
 }) {
+  function startRsvp() { trackEventFor(eventId, "rsvp_started", {}); }
   const reduced = useReducedMotion();
   const [saved, setSaved] = useState(view.rsvp);
   const [editing, setEditing] = useState(!view.rsvp);
@@ -50,24 +51,24 @@ export function RsvpExperience({
     reportingInvalid.current = true;
     window.setTimeout(() => { reportingInvalid.current = false; }, 0);
     startRsvp();
-    trackEvent("rsvp_failed", { category: "validation" });
+    trackEventFor(eventId, "rsvp_failed", { category: "validation" });
   }
   function update<K extends keyof RsvpInput>(key: K, value: RsvpInput[K]) {
     setValues((current) => ({ ...current, [key]: value }));
   }
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || (!accepting && !saved)) return;
     startRsvp();
-    trackEvent("rsvp_submitted", {});
-    const identity = getAnalyticsIdentity();
+    trackEventFor(eventId, "rsvp_submitted", {});
+    const identity = getAnalyticsIdentity(eventId);
     setResult(null);
     startTransition(async () => {
       try {
-        const response = await saveRsvp(values, identity);
+        const response = await saveRsvp(eventId, values, identity);
         setResult(response);
         if (!response.ok && identity) {
-          trackEvent("rsvp_failed", { category: response.failureCategory ?? "unavailable" });
+          trackEventFor(eventId, "rsvp_failed", { category: response.failureCategory ?? "unavailable" });
         }
         if (response.ok && response.rsvp) {
           setSaved(response.rsvp);
@@ -79,7 +80,7 @@ export function RsvpExperience({
           );
         }
       } catch {
-        if (identity) trackEvent("rsvp_failed", { category: "network" });
+        if (identity) trackEventFor(eventId, "rsvp_failed", { category: "network" });
         setResult({
           ok: false,
           message:
@@ -102,12 +103,12 @@ export function RsvpExperience({
           const response = await signInWithGoogle();
           if (response.url) window.location.assign(response.url);
           else {
-            if (measure) trackEvent("rsvp_failed", { category: "sign_in" });
+            if (measure) trackEventFor(eventId, "rsvp_failed", { category: "sign_in" });
             setAuthError(response.error ?? "Tente entrar novamente.");
           }
         }
       } catch {
-        if (measure) trackEvent("rsvp_failed", { category: "network" });
+        if (measure) trackEventFor(eventId, "rsvp_failed", { category: "network" });
         setAuthError("A conexão deu uma pausa. Tente de novo.");
       }
     });
@@ -165,6 +166,8 @@ export function RsvpExperience({
               Nenhuma informação é enviada enquanto as confirmações não abrem.
             </p>
           </motion.div>
+        ) : !accepting && !saved ? (
+          <div key="closed"><h3>Confirmações encerradas.</h3><p>A lista de presença continua disponível.</p></div>
         ) : !view.user ? (
           <motion.div
             key="login"
@@ -189,7 +192,7 @@ export function RsvpExperience({
               pública. Entrar não confirma sua presença automaticamente.
             </p>
           </motion.div>
-        ) : !editing && saved ? (
+        ) : saved && !editing ? (
           <motion.div
             key="saved"
             initial={{ opacity: 0, y: reduced ? 0 : 10 }}

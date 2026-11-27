@@ -14,9 +14,13 @@ import {
   Volleyball,
   Wave,
 } from "@/components/illustrations/beach";
-import { compactDate, event, eventYear, startHour, weekday } from "@/lib/event";
+import type { formatEvent } from "@/lib/event";
 
-export function Hero() {
+export function Hero({ name, age, location, city, schedule }: {
+  name: string; age: number; location: string; city: string; schedule: ReturnType<typeof formatEvent>;
+}) {
+  const { compactDate, year, startHour, weekday } = schedule;
+  const [first, ...rest] = name.toUpperCase().split(" ");
   const ref = useRef<HTMLElement>(null);
   const reduced = useReducedMotion();
   const { scrollYProgress } = useScroll({
@@ -30,7 +34,7 @@ export function Hero() {
       id="inicio"
       ref={ref}
       className="hero"
-      aria-label={event.copy.invitation}
+      aria-label={`Você foi convidado para o ${name}!`}
     >
       <div className="hero-inner container">
         <motion.div
@@ -47,14 +51,13 @@ export function Hero() {
           <motion.p className="invited" variants={entrance}>
             Você foi convidado para o
           </motion.p>
-          <motion.h1 variants={entrance}>
-            VÔLEI
-            <br />
-            <span>DO PESCA</span>
+          <motion.h1 className={name.length > 16 ? "hero-long-title" : undefined} variants={entrance}>
+            {first}
+            {rest.length > 0 && <><br /><span>{rest.join(" ")}</span></>}
             <span className="title-dot">!</span>
           </motion.h1>
           <motion.div className="hero-description" variants={entrance}>
-            <p>{event.copy.subtitle}</p>
+            <p>Farei {age} anos e espero que possamos comemorar juntos.</p>
             <p>
               O melhor presente é ter você por perto.
               <span className="handdrawn-underline" />
@@ -83,7 +86,7 @@ export function Hero() {
               {startHour.toUpperCase()}
             </span>
             <span>
-              <MapPin size={17} /> COPACABANA, RJ
+              <MapPin size={17} /> {location.toUpperCase()}, {city.toUpperCase()}
             </span>
           </motion.div>
         </motion.div>
@@ -120,7 +123,7 @@ export function Hero() {
             transition={{ type: "spring", delay: 0.65 }}
           >
             <span>MAIS UM ANO</span>
-            <strong>{event.age}</strong>
+            <strong>{age}</strong>
             <span>BEM VIVIDOS!</span>
           </motion.div>
           <span className="art-note">o verão tem encontro marcado.</span>
@@ -128,9 +131,9 @@ export function Hero() {
         <SunDoodle className="hero-sun" />
       </div>
       <div className="hero-bottom">
-        <span>RIO DE JANEIRO</span>
+        <span>{city.toUpperCase()}</span>
         <span>{weekday.toUpperCase()} COM O PÉ NA AREIA</span>
-        <span>VERÃO DE {eventYear}</span>
+        <span>ENCONTRO DE {year}</span>
       </div>
       <Wave className="hero-wave" />
     </section>

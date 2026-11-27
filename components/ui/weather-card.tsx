@@ -3,15 +3,16 @@
 import { AnimatePresence, motion } from "motion/react";
 import { Cloud, CloudRain, CloudSun, Sun, Wind } from "lucide-react";
 import { useEffect, useState } from "react";
-import { event } from "@/lib/event";
 import { weatherDescription, type Weather } from "@/lib/weather";
 
-export function WeatherCard() {
+export function WeatherCard({ revision, location, startsAt, timezone }: {
+  revision: string; location: string; startsAt: string; timezone: string;
+}) {
   const [weather, setWeather] = useState<Weather | null>(null);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/weather", { signal: controller.signal })
+    fetch("/api/weather", { signal: controller.signal, headers: { "x-event-revision": revision } })
       .then(async (response) => {
         if (!response.ok) throw new Error("Clima indisponível");
         const data: { weather: Weather | null } = await response.json();
@@ -22,7 +23,7 @@ export function WeatherCard() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, []);
+  }, [revision]);
   const Icon =
     !weather || weather.code === 0
       ? Sun
@@ -34,11 +35,11 @@ export function WeatherCard() {
   return (
     <aside
       className="weather"
-      aria-label="Clima em Copacabana"
+      aria-label={`Clima em ${location}`}
       aria-busy={loading}
     >
       <div className="weather-heading">
-        <span className="eyebrow">DIRETO DE COPACABANA</span>
+        <span className="eyebrow">TEMPO · {location.toUpperCase()}</span>
         <Icon size={38} strokeWidth={1.5} className="weather-icon" />
       </div>
       <AnimatePresence mode="wait">
@@ -51,7 +52,7 @@ export function WeatherCard() {
           aria-live="polite"
         >
           {loading ? (
-            <p className="weather-loading">Consultando o céu de Copa…</p>
+            <p className="weather-loading">Consultando o céu…</p>
           ) : weather ? (
             <>
               <p className="weather-label">
@@ -73,10 +74,10 @@ export function WeatherCard() {
               {weather.kind === "forecast" && (
                 <p className="weather-note">
                   Mínima de {Math.round(weather.minimum!)} °C ·{" "}
-                  {new Date(event.startsAt).toLocaleDateString("pt-BR", {
+                  {new Date(startsAt).toLocaleDateString("pt-BR", {
                     day: "2-digit",
                     month: "2-digit",
-                    timeZone: event.timezone,
+                    timeZone: timezone,
                   })}
                   . A previsão pode mudar.
                 </p>
@@ -92,7 +93,7 @@ export function WeatherCard() {
                 {new Date(weather.observedAt).toLocaleTimeString("pt-BR", {
                   hour: "2-digit",
                   minute: "2-digit",
-                  timeZone: event.timezone,
+                  timeZone: timezone,
                 })}{" "}
                 ·{" "}
                 <a

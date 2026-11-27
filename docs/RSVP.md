@@ -1,6 +1,6 @@
 # RSVP e lista de convidados
 
-O Google autentica o convidado via Managed Better Auth. O SDK da Neon processa o retorno do OAuth, cria os cookies e verifica a sessão nas operações do servidor. O aplicativo usa o ID autenticado para vincular o perfil, a resposta e a figurinha da praia. A configuração da Neon está no [README](../README.md#guest-accounts-and-database).
+O Google autentica o convidado via Managed Better Auth. O SDK da Neon processa o retorno do OAuth, cria os cookies e verifica a sessão nas operações do servidor. O aplicativo usa o ID autenticado para vincular o perfil, a resposta e a figurinha da praia ao evento ativo. A configuração da Neon está no [README](../README.md#guest-accounts-and-database).
 
 A seção de presença mostra a contagem de confirmações. O botão **Descubra quem já confirmou presença!** carrega os primeiros nomes compartilhados e as fotos autorizadas. A lista pode ser fechada a qualquer momento, e o formulário de confirmação fica disponível independentemente da lista.
 
@@ -14,7 +14,7 @@ values ('ID-DO-ORGANIZADOR')
 on conflict do nothing;
 ```
 
-Abra `/organizador` com essa conta para ler respostas, exportar CSV e ocultar ou restaurar convidados. A autorização é consultada também na exportação e na moderação. Ocultar tira o convidado da lista pública, das contagens e do mapa. A atualização de RSVP feita pelo convidado preserva a moderação.
+Abra `/organizador` com essa conta para ler respostas, exportar CSV e ocultar ou restaurar convidados. A autorização é consultada também na exportação e na moderação. Abra **Configurações do evento** para editar o convite. Ocultar tira o convidado da lista pública, das contagens e do mapa. A atualização de RSVP feita pelo convidado preserva a moderação.
 
 ## Código opcional de convite
 
@@ -30,9 +30,9 @@ where id;
 
 - `db/001_initial.sql` cria o schema `pesca`, funções e privilégios. O login `pesca_runtime` pode executar as funções concedidas e não possui acesso direto às tabelas. O Data API da Neon não é necessário.
 - Os IDs de conta são armazenados como texto. O app recebe o ID da sessão verificada pela Neon a cada operação protegida e passa esse valor como parâmetro SQL separado. O código de banco roda no servidor. O navegador não recebe a conexão PostgreSQL.
-- O PostgreSQL mantém o perfil e o RSVP em uma operação atômica, guarda uma figurinha por conta e cena, restringe as gravações de figurinha a confirmações elegíveis e valida a autorização de organizador. Limites de gravação valem por conta e operação.
+- O PostgreSQL mantém o perfil e o RSVP em uma operação atômica, guarda uma figurinha por evento, conta e cena, restringe as gravações de figurinha a confirmações elegíveis e valida a autorização de organizador. Limites de gravação valem por conta e operação.
 - As funções públicas retornam contagens e dados explicitamente consentidos. Nome completo, mensagem privada, e-mail e ID da conta ficam fora da leitura pública. Uma figurinha privada aparece para o dono.
-- O schema da aplicação é independente do schema gerenciado de identidade. As tabelas da aplicação mantêm cascata de perfil para RSVP e figurinha. Se uma conta for removida no painel da Neon, o operador deve também tratar seu perfil, autorização de organizador e contadores no schema `pesca`.
+- O schema da aplicação é independente do schema gerenciado de identidade. As tabelas da aplicação mantêm a cascata de perfil para RSVP, foto e figurinha dentro do evento. Para atender a uma solicitação de exclusão, o operador deve localizar os perfis pelo ID da conta e selecionar os eventos abrangidos pela solicitação. Se uma conta for removida no painel da Neon, revise os perfis dessa conta em todos os eventos, a autorização de organizador, os contadores e eventuais exportações armazenadas. [Configuração e reutilização do convite](EVENTS.md)
 
 ## Verificação no ambiente hospedado
 

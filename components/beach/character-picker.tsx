@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Camera, Check, SlidersHorizontal, Upload } from "lucide-react";
-import { getAnalyticsPreference, trackEvent } from "@/lib/analytics/client";
+import { getAnalyticsPreference, trackEventFor } from "@/lib/analytics/client";
 import { playgroundScene } from "@/lib/analytics/events";
 import {
   characterIds,
@@ -17,6 +17,7 @@ import {
 import { StickerArt } from "./sticker-art";
 
 type Props = {
+  eventId: string;
   initial: CharacterId;
   initialCharacter?: Character;
   photo: Photo | null;
@@ -34,6 +35,7 @@ const adjustments = [
 ] as const;
 
 export default function CharacterPicker({
+  eventId,
   initial,
   initialCharacter,
   photo,
@@ -69,11 +71,12 @@ export default function CharacterPicker({
     try {
       const res =
         action === "remove"
-          ? await fetch(`/api/character-photo/${photoId}`, { method: "DELETE" })
+          ? await fetch(`/api/character-photo/${photoId}`, { method: "DELETE", headers: { "x-event-id": eventId } })
           : await fetch(`/api/character-photo?source=${action}`, {
               method: "POST",
               body: upload,
               headers: {
+                "x-event-id": eventId,
                 ...(photoId ? { "x-previous-photo": photoId } : {}),
                 ...(upload ? { "content-type": upload.type } : {}),
               },
@@ -87,7 +90,7 @@ export default function CharacterPicker({
       }
       const removed = measure && res.headers.get("X-Removed-Sticker");
       if (removed) {
-        trackEvent("sticker_removed", {
+        trackEventFor(eventId, "sticker_removed", {
           scene: playgroundScene,
           stickerId: "personalized",
           collectionId: "personalized",

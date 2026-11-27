@@ -58,6 +58,7 @@ export function appliedFilters(params: StudioParams) {
 const count = z.number().int().nonnegative();
 const instant = z.iso.datetime({ offset: true });
 export const dataState = z.object({
+  event: z.object({ id: z.uuid(), name: z.string(), startsAt: instant, timezone: z.string(), revision: count }),
   observedAt: instant, latestReceipt: instant.nullable(), checkpoint: z.uuid().nullable(), publishedAt: instant.nullable(),
 });
 export const dailyExport = dataState.extend({

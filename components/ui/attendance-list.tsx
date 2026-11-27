@@ -2,8 +2,8 @@
 
 import { motion, useReducedMotion } from "motion/react";
 import { ChevronDown, Users, Volleyball } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { getAnalyticsPreference, trackEvent } from "@/lib/analytics/client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { getAnalyticsPreference, trackEventFor } from "@/lib/analytics/client";
 import { useExposure } from "@/lib/analytics/exposure";
 import {
   publicAttendanceSchema,
@@ -12,15 +12,13 @@ import {
   type PublicAttendance,
 } from "@/lib/rsvp";
 
-function trackAttendanceView() {
-  trackEvent("confirmation_list_viewed", {});
-}
-
 export function AttendanceList({
+  eventId,
   attendance,
   configured,
   rsvpRevision,
 }: {
+  eventId: string;
   attendance: AttendanceSummary | null;
   configured: boolean;
   rsvpRevision?: string;
@@ -36,6 +34,7 @@ export function AttendanceList({
   } | null>(null);
   const [freshSummary, setFreshSummary] = useState<{ revision: string; counts: AttendanceSummary } | null>(null);
   const reduced = useReducedMotion();
+  const trackAttendanceView = useCallback(() => trackEventFor(eventId, "confirmation_list_viewed", {}), [eventId]);
   useExposure(container, trackAttendanceView);
 
   const revision = [rsvpRevision, attendance?.going, attendance?.companions, attendance?.maybe].join(":");
@@ -59,18 +58,18 @@ export function AttendanceList({
 
     async function load() {
       try {
-        const result = await fetch("/api/attendance", { cache: "no-store", signal: controller.signal });
+        const result = await fetch("/api/attendance", { cache: "no-store", signal: controller.signal, headers: { "x-event-id": eventId } });
         if (!result.ok) throw new Error("Attendance unavailable");
         const data = publicAttendanceSchema.parse(await result.json());
         if (controller.signal.aborted || request.current !== controller) return;
-        if (deliberate.current) trackEvent("confirmation_list_revealed", { confirmedGuests: data.going });
+        if (deliberate.current) trackEventFor(eventId, "confirmation_list_revealed", { confirmedGuests: data.going });
         const { going, maybe, companions } = data;
         setFreshSummary({ revision, counts: { going, maybe, companions } });
         setSnapshot({ attempt, revision, data });
       } catch {
         if (request.current !== controller) return;
         if (controller.signal.aborted && !timedOut) return;
-        if (deliberate.current) trackEvent("confirmation_list_load_failed", {});
+        if (deliberate.current) trackEventFor(eventId, "confirmation_list_load_failed", {});
         setSnapshot({ attempt, revision, data: null });
       } finally {
         if (request.current === controller) {
@@ -86,14 +85,14 @@ export function AttendanceList({
       if (request.current === controller) request.current = null;
       window.clearTimeout(timeout);
     };
-  }, [attempt, revision]);
+  }, [attempt, eventId, revision]);
 
   function toggle() {
     if (details || loading) {
       const controller = request.current;
       request.current = null;
       controller?.abort();
-      if (details) trackEvent("confirmation_list_hidden", {});
+      if (details) trackEventFor(eventId, "confirmation_list_hidden", {});
       deliberate.current = false;
       // Keep fresh counts after closing while releasing the list itself.
       setSnapshot(null);

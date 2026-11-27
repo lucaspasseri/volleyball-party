@@ -7,16 +7,24 @@ import { How } from "@/components/sections/how";
 import { Rsvp } from "@/components/sections/rsvp";
 import { Expectations } from "@/components/sections/expectations";
 import { Volleyball } from "@/components/illustrations/beach";
-import { event } from "@/lib/event";
+import { formatEvent } from "@/lib/event";
+import { getActiveEvent } from "@/lib/event-server";
+import { invitationMetadata } from "@/lib/event-metadata";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata() {
+  const event = await getActiveEvent().catch(() => null);
+  return event ? invitationMetadata(event) : { title: "Convite indisponível" };
+}
 
 export default async function Page({
   searchParams,
 }: {
   searchParams: Promise<{ auth?: string }>;
 }) {
-  const { auth } = await searchParams;
+  const [{ auth }, event] = await Promise.all([searchParams, getActiveEvent().catch(() => null)]);
+  if (!event) return <main className="container section-pad"><h1>Convite indisponível</h1><p>Tente novamente em alguns instantes.</p></main>;
   const authNotice =
     auth === "canceled"
       ? "Tudo bem! A entrada foi cancelada. Quando quiser, tente de novo."
@@ -28,29 +36,26 @@ export default async function Page({
       <a className="skip-link" href="#conteudo">
         Pular para o conteúdo
       </a>
-      <Navigation />
+      <Navigation name={event.name} eventId={event.id} />
       <main id="conteudo" className="isolate min-w-0">
-        <Hero />
-        <When />
-        <Where />
-        <How />
-        <Rsvp authNotice={authNotice} />
-        <Expectations />
+        <Hero name={event.name} age={event.age} location={event.location_name} city={event.city} schedule={formatEvent(event)} />
+        <When event={event} />
+        <Where event={event} />
+        <How event={event} />
+        <Rsvp key={event.id} event={event} authNotice={authNotice} />
+        <Expectations event={event} />
       </main>
       <footer className="footer container">
         <a href="#inicio" data-analytics-link="inicio" className="footer-brand">
-          <Volleyball /> VÔLEI DO PESCA
+          <Volleyball /> {event.name.toUpperCase()}
         </a>
         <p>FEITO DE SOL, SAL E BOAS COMPANHIAS.</p>
         <span>
-          {new Date(event.startsAt).toLocaleDateString("pt-BR", {
-            timeZone: event.timezone,
-          })}{" "}
-          · COPACABANA
+          {formatEvent(event).numericDate} · {event.location_name.toUpperCase()}
         </span>
       </footer>
       <div className="container analytics-footer">
-        <AnalyticsPreferences />
+        <AnalyticsPreferences key={event.id} eventId={event.id} />
       </div>
     </>
   );

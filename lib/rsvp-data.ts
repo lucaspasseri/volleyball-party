@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { z } from "zod";
 import { auth, getGuest } from "@/lib/auth/server";
-import { databaseConfigured, queryValue } from "@/lib/db";
+import { databaseConfigured, queryEventValue, queryValue } from "@/lib/db";
 import {
   attendanceSummarySchema,
   profileSchema,
@@ -17,12 +17,12 @@ const guestResponse = z.object({
   profile: profileSchema,
 });
 
-export async function getPublicAttendance() {
+export async function getPublicAttendance(eventId: string) {
   if (!auth || !databaseConfigured()) return null;
-  return publicAttendanceSchema.parse(await queryValue("select pesca.public_attendance() as value"));
+  return publicAttendanceSchema.parse(await queryEventValue(eventId, "select pesca.public_attendance() as value"));
 }
 
-export const getRsvpView = cache(async (): Promise<RsvpView> => {
+export const getRsvpView = cache(async (eventId: string): Promise<RsvpView> => {
   const view: RsvpView = {
     configured: Boolean(auth) && databaseConfigured(),
     user: null,
@@ -44,7 +44,7 @@ export const getRsvpView = cache(async (): Promise<RsvpView> => {
         avatarUrl: safeAvatarUrl(user.avatar),
       };
       const [response, organizer] = await Promise.all([
-        queryValue("select pesca.guest_response($1) as value", [user.id]),
+        queryEventValue(eventId, "select pesca.guest_response($1) as value", [user.id]),
         queryValue("select pesca.is_organizer($1) as value", [user.id]),
       ]);
       const guest = guestResponse.nullable().parse(response);
@@ -59,10 +59,10 @@ export const getRsvpView = cache(async (): Promise<RsvpView> => {
   return view;
 });
 
-export async function getAttendanceSummary() {
+export async function getAttendanceSummary(eventId: string) {
   if (!auth || !databaseConfigured()) return null;
   try {
-    return attendanceSummarySchema.parse(await queryValue("select pesca.public_attendance_summary() as value"));
+    return attendanceSummarySchema.parse(await queryEventValue(eventId, "select pesca.public_attendance_summary() as value"));
   } catch {
     return null;
   }

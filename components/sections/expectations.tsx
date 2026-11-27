@@ -2,14 +2,15 @@ import { Suspense } from "react";
 import { Reveal } from "@/components/motion/reveal";
 import { BeachExperience } from "@/components/beach/beach-experience";
 import { getBeachView } from "@/lib/beach-data";
+import type { Event } from "@/lib/event";
 import "./beach.css";
 
-async function PartyMap() {
-  const { identity, ...props } = await getBeachView();
-  return <BeachExperience key={identity + props.canEdit} {...props} />;
+async function PartyMap({ eventId }: { eventId: string }) {
+  const { identity, ...props } = await getBeachView(eventId);
+  return <BeachExperience eventId={eventId} key={eventId + identity + props.canEdit} {...props} />;
 }
 
-export function Expectations() {
+export function Expectations({ event }: { event: Event }) {
   return (
     <section
       id="expectativas"
@@ -36,13 +37,13 @@ export function Expectations() {
             <div className="beach-loading">Abrindo o mapa da festa…</div>
           }
         >
-          <PartyMap />
+          <PartyMap eventId={event.id} />
         </Suspense>
         <Reveal className="closing-note">
           <span>Sol na pele. Sal no cabelo.</span>
           <strong>Gente querida por perto.</strong>
           <p>
-            Te espero no Vôlei do Pesca. <span aria-hidden="true">♡</span>
+            Te espero no {event.name}. <span aria-hidden="true">♡</span>
           </p>
         </Reveal>
       </div>

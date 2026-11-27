@@ -6,14 +6,18 @@ import { ANALYTICS_PREFERENCE_COOKIE } from "@/lib/analytics/identity";
 import { analyticsError, analyticsLog, analyticsRequestId } from "@/lib/analytics/operations";
 import { rsvpAnalyticsAttribution } from "@/lib/analytics/rsvp";
 import { getGuest } from "@/lib/auth/server";
-import { queryValue } from "@/lib/db";
+import { queryEventValue, StaleEventError } from "@/lib/db";
+import { z } from "zod";
 import { persistRsvp } from "@/lib/rsvp-mutation";
 import type { MutationResult } from "@/lib/rsvp";
 
 export async function saveRsvp(
+  eventId: unknown,
   input: unknown,
   analyticsIdentity?: unknown,
 ): Promise<MutationResult> {
+  const event = z.uuid().safeParse(eventId);
+  if (!event.success) return { ok: false, message: "Abra novamente o convite para responder." };
   const result = await persistRsvp(input, {
     user: getGuest,
     save: async (actor, data, code) => {
@@ -24,7 +28,14 @@ export async function saveRsvp(
         analyticsIdentity,
         process.env.ANALYTICS_RSVP_SECRET,
       );
-      const saveWithoutAttribution = () => queryValue("select pesca.save_rsvp($1, $2::jsonb, $3) as value", [actor, data, code]);
+      const saveWithoutAttribution = async () => {
+        try {
+          return await queryEventValue(event.data, "select pesca.save_rsvp($1, $2::jsonb, $3) as value", [actor, data, code], true);
+        } catch (error) {
+          if (error instanceof StaleEventError) return { ok: false, code: "stale_event" };
+          throw error;
+        }
+      };
       if (attribution.status !== "ready") {
         if (attribution.status === "missing_configuration") {
           analyticsLog({ operation: "analytics.rsvp", outcome: attribution.status }, requestId, startedAt);
@@ -33,11 +44,13 @@ export async function saveRsvp(
       }
       let saved: unknown;
       try {
-        saved = await queryValue(
+        saved = await queryEventValue(
+          event.data,
           "select pesca.save_rsvp_with_analytics($1, $2::jsonb, $3, $4, $5, $6) as value",
-          [actor, data, code, attribution.identity.visitorId, attribution.identity.sessionId, attribution.secret],
+          [actor, data, code, attribution.identity.visitorId, attribution.identity.sessionId, attribution.secret], true,
         );
       } catch (error) {
+        if (error instanceof StaleEventError) return { ok: false, code: "stale_event" };
         if (analyticsError(error) !== "database_configuration") throw error;
         // A PostgreSQL configuration error rolls back the statement. Keep RSVP
         // available during schema rollout, without replaying ambiguous writes.

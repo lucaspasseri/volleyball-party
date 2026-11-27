@@ -9,7 +9,7 @@ import { getSpatialReport } from "@/lib/analytics/spatial/server";
 import styles from "../report.module.css";
 
 export const metadata: Metadata = {
-  title: "Análise espacial da praia — Vôlei do Pesca",
+  title: "Análise espacial da praia",
   description: "Interações com as figurinhas no cenário de Copacabana.",
   robots: { index: false, follow: false },
 };

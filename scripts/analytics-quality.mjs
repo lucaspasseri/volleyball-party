@@ -63,20 +63,20 @@ try {
         and properties->>'activeSeconds' ~ '^([1-9]|1[0-5])$') is true end)`));
   await check("session_ownership", "high", "Check whether multiple visitor IDs claimed one session. Review any imports before correction.", () =>
     count(`select count(*) as affected from (
-      select session_id from ${table} group by session_id having count(distinct visitor_id) > 1
+      select event_id, session_id from ${table} group by event_id, session_id having count(distinct visitor_id) > 1
     ) conflicts`));
   await check("orphaned_rsvps", "high", "Verify the RSVP guest-profile foreign key and imported records.", () =>
     count(`select count(*) as affected from pesca.rsvps r
-      where not exists (select 1 from pesca.guest_profiles g where g.id = r.guest_id)`));
+      where not exists (select 1 from pesca.guest_profiles g where g.event_id = r.event_id and g.id = r.guest_id)`));
   await check("completion_without_browser_events", "medium", "Compare against consented browser delivery and the retention cutoff.", () =>
     count(`select count(*) as affected from ${table} submitted where submitted.name = 'rsvp_completed'
-      and not exists (select 1 from ${table} browser where browser.visitor_id = submitted.visitor_id
+      and not exists (select 1 from ${table} browser where browser.event_id = submitted.event_id and browser.visitor_id = submitted.visitor_id
         and browser.name <> 'rsvp_completed')`));
   const key = process.env.ANALYTICS_RSVP_SECRET ?? "";
   await check("completion_without_matching_rsvp", "medium", "Check key rotation, retained rows for deleted RSVPs and historical fixtures.", () =>
     !/^[a-f0-9]{64}$/i.test(key) ? null : count(`select count(*) as affected from ${table} events
       where name = 'rsvp_completed' and not exists (
-        select 1 from pesca.rsvps r where pesca.analytics_rsvp_event_id(r.id, $1) = events.id
+        select 1 from pesca.rsvps r where r.event_id = events.event_id and pesca.analytics_rsvp_event_id(r.id, $1) = events.id
       )`, [key]));
 
   const { rows: [window] } = await client.query(`

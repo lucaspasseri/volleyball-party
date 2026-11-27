@@ -9,12 +9,12 @@ import {
 } from "@/lib/analytics/client";
 import type { AnalyticsPreference } from "@/lib/analytics/identity";
 
-export function AnalyticsPreferences() {
+export function AnalyticsPreferences({ eventId }: { eventId: string }) {
   const preference = useSyncExternalStore(
     subscribeAnalyticsPreference, getAnalyticsPreference, () => null,
   );
   const [saveFailed, setSaveFailed] = useState(false);
-  useEffect(startInvitationAnalytics, []);
+  useEffect(() => startInvitationAnalytics(eventId), [eventId]);
 
   function update(choice: AnalyticsPreference) {
     setSaveFailed(!setAnalyticsPreference(choice));

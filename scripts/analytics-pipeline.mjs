@@ -75,7 +75,9 @@ async function inspect(client, options) {
   if (options.plan) return value(client, `
     select jsonb_build_object(
       'status', 'planned', 'fromDay', $1::date, 'toDay', $2::date,
-      'days', $2::date - $1::date + 1, 'covered', pesca.analytics_daily_covered($1, $2),
+      'days', $2::date - $1::date + 1, 'covered',
+        exists (select 1 from pesca.analytics_publication)
+        and not exists (select 1 from pesca.analytics_dirty_days where day between $1 and $2),
       'sourceEvents', (select count(*) from pesca.analytics_events
         where occurred_at >= $1::date::timestamp at time zone 'America/Sao_Paulo'
         and occurred_at < ($2::date + 1)::timestamp at time zone 'America/Sao_Paulo')) as value

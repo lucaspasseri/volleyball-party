@@ -2,11 +2,11 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { getGuest } from "@/lib/auth/server";
-import { queryValue } from "@/lib/db";
+import { queryEventValue, StaleEventError } from "@/lib/db";
 
 export async function moderateRsvp(input: unknown) {
   const parsed = z
-    .object({ id: z.uuid(), hidden: z.boolean() })
+    .object({ eventId: z.uuid(), id: z.uuid(), hidden: z.boolean() })
     .safeParse(input);
   if (!parsed.success) return { ok: false, message: "Resposta inválida." };
   try {
@@ -16,11 +16,11 @@ export async function moderateRsvp(input: unknown) {
     const data = z
       .object({ ok: z.boolean(), code: z.string().optional() })
       .parse(
-        await queryValue("select pesca.moderate_rsvp($1, $2, $3) as value", [
+        await queryEventValue(parsed.data.eventId, "select pesca.moderate_rsvp($1, $2, $3) as value", [
           actor.id,
           parsed.data.id,
           parsed.data.hidden,
-        ]),
+        ], true),
       );
     if (data.code === "forbidden")
       return { ok: false, message: "Acesso restrito ao organizador." };
@@ -40,7 +40,8 @@ export async function moderateRsvp(input: unknown) {
         ? "Resposta ocultada da lista e das contagens."
         : "Resposta restaurada.",
     };
-  } catch {
+  } catch (error) {
+    if (error instanceof StaleEventError) return { ok: false, message: error.message };
     return { ok: false, message: "Falha de conexão. Tente novamente." };
   }
 }

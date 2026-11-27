@@ -7,7 +7,7 @@ import { ANALYTICS_PREFERENCE_COOKIE, parsePreference } from "@/lib/analytics/id
 import { analyticsPlacementId } from "@/lib/analytics/sticker-server";
 import { stickerCoordinates, stickerProperties } from "@/lib/analytics/stickers";
 import { getGuest } from "@/lib/auth/server";
-import { queryValue } from "@/lib/db";
+import { queryEventValue, StaleEventError } from "@/lib/db";
 import { z } from "zod";
 
 const analyticsResult = z.object({
@@ -31,7 +31,8 @@ async function placementMeasurement(response: unknown, placement: z.infer<typeof
   }
 }
 
-export async function saveBeachSticker(input: unknown, consent = false) {
+export async function saveBeachSticker(eventId: string, input: unknown, consent = false) {
+  if (!z.uuid().safeParse(eventId).success) return { ok: false, message: "Abra novamente o convite." };
   const parsed = placementSchema.safeParse(input);
   if (!parsed.success)
     return {
@@ -46,11 +47,12 @@ export async function saveBeachSticker(input: unknown, consent = false) {
     if (p.character && consent !== true)
       return { ok: false, message: "Confirme o uso da sua foto no cenário." };
     const params = [guest.id, p.sticker_id, p.zone_id, p.x, p.y];
-    const response = await queryValue(
+    const response = await queryEventValue(eventId,
       p.character
         ? "select pesca.write_beach_placement($1,$2,$3,$4,$5,$6,$7,$8) as value"
         : "select pesca.save_beach_sticker($1,$2,$3,$4,$5) as value",
       p.character ? [...params, p.character.photoId, p.character.face, consent] : params,
+      true,
     );
     const data = z.object({ ok: z.boolean(), code: z.string().optional() }).parse(response);
     if (!data?.ok)
@@ -64,7 +66,8 @@ export async function saveBeachSticker(input: unknown, consent = false) {
     revalidatePath("/");
     const measurement = await placementMeasurement(response, p);
     return { ok: true, message: "Lugar guardado!", measurement };
-  } catch {
+  } catch (error) {
+    if (error instanceof StaleEventError) return { ok: false, message: error.message };
     return { ok: false, message: "Não deu para guardar agora. Tente de novo." };
   }
 }

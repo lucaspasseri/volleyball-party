@@ -21,6 +21,7 @@ export function sessionIdleMs(value: string | undefined) {
 }
 
 const storedIdentitySchema = analyticsIdentitySchema.extend({
+  eventId: z.uuid().optional(),
   visitorCreatedAt: z.number().int().nonnegative(),
   lastActivityAt: z.number().int().nonnegative(),
 });

@@ -8,7 +8,7 @@ import { ReportFiltersForm } from "@/components/analytics/report-filters";
 import styles from "./report.module.css";
 
 export const metadata: Metadata = {
-  title: "Análise do convite — Vôlei do Pesca",
+  title: "Análise do convite",
   description: "Painel de métricas do convite para a organização da festa.",
   robots: { index: false, follow: false },
 };

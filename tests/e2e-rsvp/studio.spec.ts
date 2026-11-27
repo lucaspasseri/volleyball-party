@@ -79,7 +79,7 @@ test("inspects lineage and execution history, downloads, and regenerates report 
   const exported = await daily.json();
   expect(exported.metadata).toMatchObject({
     target: "daily", rowCount: 2, from: start, to: end, snapshot: "published", timezone: "America/Sao_Paulo",
-    schemaVersion: 1, metricVersion: "goal-6", publicationCheckpoint: expect.any(String),
+    schemaVersion: 2, event: { id: expect.any(String) }, metricVersion: "goal-6", publicationCheckpoint: expect.any(String),
     generatedAt: expect.any(String), observedAt: expect.any(String), contentSha256: expect.stringMatching(/^[a-f0-9]{64}$/),
   });
   expect(exported.tables[0].columns.slice(0, 5)).toEqual(["date", "events", "visitors", "sessions", "playground_interactors"]);
@@ -89,7 +89,7 @@ test("inspects lineage and execution history, downloads, and regenerates report 
     page.waitForEvent("download"),
     page.getByRole("button", { name: "Baixar CSV" }).click(),
   ]);
-  expect(file.suggestedFilename()).toBe(`daily-${start}-${end}.csv`);
+  expect(file.suggestedFilename()).toBe(`daily-${exported.metadata.event.id}-${start}-${end}.csv`);
   const csv = await readFile((await file.path())!, "utf8");
   expect(csv).toContain('\uFEFF"date","events","visitors","sessions","playground_interactors",');
   expect(csv.split("\r\n")).toHaveLength(4);

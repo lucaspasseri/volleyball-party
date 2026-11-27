@@ -5,18 +5,19 @@ import { getAttendanceSummary, getRsvpView } from "@/lib/rsvp-data";
 import { AttendanceList } from "@/components/ui/attendance-list";
 import { RsvpExperience } from "@/components/ui/rsvp-experience";
 import { Suspense } from "react";
+import { acceptsRsvp, type Event } from "@/lib/event";
 
-async function RsvpForm({ authNotice }: { authNotice?: string }) {
-  const [view, attendance] = await Promise.all([getRsvpView(), getAttendanceSummary()]);
+async function RsvpForm({ event, authNotice }: { event: Event; authNotice?: string }) {
+  const [view, attendance] = await Promise.all([getRsvpView(event.id), getAttendanceSummary(event.id)]);
   return (
     <>
-      <RsvpExperience view={view} authNotice={authNotice} />
-      <AttendanceList attendance={attendance} configured={view.configured} rsvpRevision={view.rsvp?.updated_at} />
+      <RsvpExperience eventId={event.id} view={view} authNotice={authNotice} accepting={acceptsRsvp(event)} />
+      <AttendanceList eventId={event.id} attendance={attendance} configured={view.configured} rsvpRevision={view.rsvp?.updated_at} />
     </>
   );
 }
 
-export function Rsvp({ authNotice }: { authNotice?: string }) {
+export function Rsvp({ event, authNotice }: { event: Event; authNotice?: string }) {
   return (
     <section
       id="presenca"
@@ -58,7 +59,7 @@ export function Rsvp({ authNotice }: { authNotice?: string }) {
               </div>
             }
           >
-            <RsvpForm authNotice={authNotice} />
+            <RsvpForm event={event} authNotice={authNotice} />
           </Suspense>
         </Reveal>
       </div>

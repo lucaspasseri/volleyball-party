@@ -1,13 +1,10 @@
 import { ExternalLink, MapPin, Waves } from "lucide-react";
 import { Reveal } from "@/components/motion/reveal";
-import { event, locationLabel, type EventLocation } from "@/lib/event";
+import { formatLocation, type Event } from "@/lib/event";
 
-export function Where() {
-  const location: EventLocation = event.location;
-  const finalized = Boolean(location.meetingPoint);
-  const mapQuery = finalized
-    ? `${location.coordinates.latitude},${location.coordinates.longitude}`
-    : `${location.beach}, Rio de Janeiro`;
+export function Where({ event }: { event: Event }) {
+  const { label, mapsUrl, embedUrl } = formatLocation(event);
+  const finalized = Boolean(event.meeting_point);
   return (
     <section
       id="onde"
@@ -21,7 +18,7 @@ export function Where() {
               <span className="eyebrow">
                 {finalized
                   ? "NOSSO PONTO DE ENCONTRO"
-                  : "MAPA GERAL · COPACABANA"}
+                  : `MAPA GERAL · ${event.location_name.toUpperCase()}`}
               </span>
               <MapPin size={17} />
             </div>
@@ -29,9 +26,9 @@ export function Where() {
               title={
                 finalized
                   ? "Mapa do ponto de encontro"
-                  : "Mapa geral de Copacabana — ponto exato ainda não definido"
+                  : `Mapa geral de ${event.location_name} — ponto exato ainda não definido`
               }
-              src={`https://maps.google.com/maps?q=${encodeURIComponent(mapQuery)}&z=${finalized ? 17 : 14}&output=embed`}
+              src={embedUrl}
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
               allowFullScreen
@@ -40,15 +37,13 @@ export function Where() {
               <Waves size={20} />
               <span>
                 {finalized
-                  ? location.meetingPoint
+                  ? event.meeting_point
                   : "O endereço é a praia. O cantinho, a gente já te conta."}
               </span>
             </div>
           </div>
           <div className="map-sticker" aria-hidden="true">
-            RIO,
-            <br />
-            EU TE <span>♡</span>
+            PÉ NA AREIA <span>♡</span>
           </div>
         </Reveal>
         <Reveal className="where-copy" delay={0.12}>
@@ -56,16 +51,12 @@ export function Where() {
           <h2 id="where-heading">
             Onde<span>?</span>
           </h2>
-          <p className="section-lead">
-            Na princesinha
-            <br />
-            do mar.
-          </p>
+          <p className="section-lead">Nos vemos na areia.</p>
           <p className="location-name">
             <MapPin size={21} />
-            {location.beach}
+            {event.location_name}
           </p>
-          <p className="body-copy">{locationLabel(location)}</p>
+          <p className="body-copy">{label}</p>
           {!finalized && (
             <div className="location-notice">
               <span className="notice-star" aria-hidden="true">
@@ -74,12 +65,12 @@ export function Where() {
               <p>
                 Estamos escolhendo nosso cantinho na areia. O ponto exato será
                 anunciado aqui. Por enquanto, o mapa mostra a região de
-                Copacabana.
+                {event.location_name}.
               </p>
             </div>
           )}
           <a
-            href={location.mapsUrl}
+            href={mapsUrl}
             data-analytics-link="map"
             target="_blank"
             rel="noreferrer"

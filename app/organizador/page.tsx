@@ -37,6 +37,9 @@ export default async function OrganizerPage() {
             <a className="text-link" href="/organizador">
               Atualizar lista
             </a>
+            <a className="text-link" href="/admin/event">
+              Configurações do evento
+            </a>
             <a className="text-link" href="/admin/analytics">
               Análise do convite
             </a>
@@ -94,7 +97,7 @@ export default async function OrganizerPage() {
                           : "Privado"}
                       </td>
                       <td>
-                        <ModerateButton id={row.id} hidden={row.hidden} />
+                        {row.event_id && <ModerateButton eventId={row.event_id} id={row.id} hidden={row.hidden} />}
                       </td>
                     </tr>
                   ))}

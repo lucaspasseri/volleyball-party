@@ -58,3 +58,38 @@ export async function queryAnalyticsValue(statement: string, params: readonly un
     client.release(discardConnection);
   }
 }
+
+export class StaleEventError extends Error {
+  constructor() {
+    super("O evento mudou. Recarregue a página para continuar.");
+  }
+}
+
+export async function queryEventValue(
+  eventId: string,
+  statement: string,
+  params: readonly unknown[] = [],
+  writing = false,
+): Promise<unknown> {
+  const client = await databasePool().connect();
+  let discardConnection = false;
+  try {
+    await client.query(writing ? "begin" : "begin isolation level repeatable read read only");
+    const { rows } = await client.query<{ matches: boolean }>(
+      "select pesca.use_active_event($1, $2) as matches", [eventId, writing],
+    );
+    if (!rows[0]?.matches) throw new StaleEventError();
+    const result = await client.query<{ value: unknown }>(statement, [...params]);
+    await client.query("commit");
+    return result.rows[0]?.value;
+  } catch (error) {
+    try {
+      await client.query("rollback");
+    } catch {
+      discardConnection = true;
+    }
+    throw error;
+  } finally {
+    client.release(discardConnection);
+  }
+}

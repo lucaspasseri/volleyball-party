@@ -18,7 +18,7 @@ export async function GET() {
         ...headers,
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition":
-          'attachment; filename="volei-do-pesca-presencas.csv"',
+          'attachment; filename="presencas-do-evento.csv"',
       },
     });
   } catch {

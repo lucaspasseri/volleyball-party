@@ -40,7 +40,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - name: Analytics and RSVP browser tests
-        run: npm run test:e2e:rsvp -- analytics.spec.ts dashboard.spec.ts behavioral.spec.ts spatial.spec.ts studio.spec.ts rsvp.spec.ts
+        run: npm run test:e2e:rsvp -- analytics.spec.ts dashboard.spec.ts behavioral.spec.ts spatial.spec.ts studio.spec.ts rsvp.spec.ts event-settings.spec.ts
         env:
           PLAYWRIGHT_RSVP_PRODUCTION: "1"
       - uses: actions/upload-artifact@v4

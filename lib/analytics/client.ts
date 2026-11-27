@@ -33,12 +33,14 @@ const ENGAGEMENT_IDLE_MS = 60_000;
 const SESSION_IDLE_MS = sessionIdleMs(process.env.NEXT_PUBLIC_ANALYTICS_SESSION_IDLE_MINUTES);
 const queue: BrowserEvent[] = [];
 const deliveries = new Set<AbortController>();
-type Batch = { body: string; attempt: number; expiresAt: number; retryAt: number };
+type Batch = { eventId: string; body: string; attempt: number; expiresAt: number; retryAt: number };
 const retries: Batch[] = [];
 let consentGeneration = 0;
 let throttledUntil = 0;
 let flushTimer: number | undefined;
 let pageViewed = false;
+let invitationEventId: string | undefined;
+let staleEvent = false;
 
 export function getAnalyticsPreference(): AnalyticsPreference | null {
   if (typeof document === "undefined") return null;
@@ -99,7 +101,7 @@ export function setAnalyticsPreference(preference: AnalyticsPreference) {
 }
 
 function renewBrowserIdentity(onceKey?: string) {
-  if (getAnalyticsPreference() !== "allow") return;
+  if (!invitationEventId || staleEvent || getAnalyticsPreference() !== "allow") return;
   try {
     const stored = currentIdentity();
     const identity = renewIdentity(stored, Date.now(), SESSION_IDLE_MS, () => crypto.randomUUID());
@@ -107,7 +109,7 @@ function renewBrowserIdentity(onceKey?: string) {
     const markers = onceKey ? localStorage.getItem(SESSION_EVENTS_KEY) : null;
     const previous = markers?.startsWith(prefix) ? markers.slice(prefix.length).split("|") : [];
     if (onceKey && previous.includes(onceKey)) return;
-    localStorage.setItem(ANALYTICS_IDENTITY_KEY, JSON.stringify(identity));
+    localStorage.setItem(ANALYTICS_IDENTITY_KEY, JSON.stringify({ ...identity, eventId: invitationEventId }));
     if (getAnalyticsPreference() !== "allow") {
       localStorage.removeItem(ANALYTICS_IDENTITY_KEY);
       return;
@@ -127,14 +129,15 @@ function renewBrowserIdentity(onceKey?: string) {
 
 function currentIdentity() {
   try {
-    return parseStoredIdentity(localStorage.getItem(ANALYTICS_IDENTITY_KEY));
+    const stored = parseStoredIdentity(localStorage.getItem(ANALYTICS_IDENTITY_KEY));
+    return stored?.eventId === invitationEventId ? stored : undefined;
   } catch {
     // A malformed entry is replaced when the next event is tracked.
   }
 }
 
-export function getAnalyticsIdentity(): AnalyticsIdentity | undefined {
-  return renewBrowserIdentity()?.identity;
+export function getAnalyticsIdentity(eventId: string): AnalyticsIdentity | undefined {
+  if (eventId === invitationEventId) return renewBrowserIdentity()?.identity;
 }
 
 function clearPendingEvents() {
@@ -160,7 +163,7 @@ function takeBatch(now: number): Batch | undefined {
   }
   const ready = retries.findIndex(batch => batch.retryAt <= now);
   if (ready >= 0) return retries.splice(ready, 1)[0];
-  if (!queue.length) return;
+  if (!queue.length || !invitationEventId) return;
 
   const encoder = new TextEncoder();
   const events: string[] = [];
@@ -173,7 +176,7 @@ function takeBatch(now: number): Batch | undefined {
   }
   queue.splice(0, events.length);
   const body = `{"events":[${events.join(",")}]}`;
-  return { body, attempt: 1, expiresAt: now + 5 * 60_000, retryAt: now };
+  return { eventId: invitationEventId, body, attempt: 1, expiresAt: now + 5 * 60_000, retryAt: now };
 }
 
 function flush(background = false) {
@@ -208,14 +211,21 @@ function flush(background = false) {
 
   void fetch("/api/analytics/events", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "x-event-id": batch.eventId },
     body: batch.body,
     keepalive: true,
     credentials: "same-origin",
     referrerPolicy: "no-referrer",
     signal: delivery.signal,
   }).then(
-    response => retry(response.status, response.headers.get("Retry-After")),
+    response => {
+      if (response.status === 409 && batch.eventId === invitationEventId) {
+        staleEvent = true;
+        clearPendingEvents();
+        return;
+      }
+      retry(response.status, response.headers.get("Retry-After"));
+    },
     () => retry(),
   ).finally(() => {
     window.clearTimeout(timeout);
@@ -224,7 +234,7 @@ function flush(background = false) {
   });
 }
 
-export function trackEvent(...[name, properties, target]: TrackEventInput): boolean {
+function trackEvent(...[name, properties, target]: TrackEventInput): boolean {
   if (typeof window === "undefined" || window.location.pathname !== "/") return false;
   if (queue.length >= ANALYTICS_BATCH_SIZE) return false;
   const section = trackEventSection(name, target);
@@ -251,7 +261,17 @@ export function trackEvent(...[name, properties, target]: TrackEventInput): bool
   }
 }
 
-export function startInvitationAnalytics() {
+export function trackEventFor(eventId: string, ...input: TrackEventInput): boolean {
+  return eventId === invitationEventId && trackEvent(...input);
+}
+
+export function startInvitationAnalytics(eventId: string) {
+  if (eventId !== invitationEventId) {
+    clearPendingEvents();
+    invitationEventId = eventId;
+    staleEvent = false;
+    pageViewed = false;
+  }
   let active = false;
   let sampledAt = performance.now();
   let lastInteraction = sampledAt;
@@ -297,7 +317,7 @@ export function startInvitationAnalytics() {
     const stored = currentIdentity();
     try {
       const marker = localStorage.getItem(SESSION_EVENTS_KEY)?.split("|");
-      if (marker?.[0] === stored?.sessionId && marker?.includes(`section_viewed:${target}`)) {
+      if (marker && marker[0] === stored?.sessionId && marker?.includes(`section_viewed:${target}`)) {
         trackEvent("section_revisited", {}, target);
       }
     } catch {
@@ -312,7 +332,7 @@ export function startInvitationAnalytics() {
 
   function syncSession() {
     const before = session;
-    session = getAnalyticsIdentity()?.sessionId;
+    session = getAnalyticsIdentity(eventId)?.sessionId;
     if (session !== before) {
       spans.length = 0;
       if (section && session) view(section, false);

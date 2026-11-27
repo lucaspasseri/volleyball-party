@@ -22,6 +22,7 @@ import {
 import { isTribute, tributes } from "@/lib/tribute-stickers";
 
 type Props = {
+  eventId: string;
   initial: SceneStickerId;
   initialCharacter?: Character;
   photo: Photo | null;
@@ -32,6 +33,7 @@ type Props = {
   onClose: () => void;
 };
 export default function StickerGallery({
+  eventId,
   initial,
   initialCharacter,
   photo,
@@ -138,6 +140,7 @@ export default function StickerGallery({
         </div>
         {personal ? (
           <CharacterPicker
+            eventId={eventId}
             initial={isCharacter(initial) ? initial : characterIds[0]}
             initialCharacter={initialCharacter}
             canEdit={canEdit}

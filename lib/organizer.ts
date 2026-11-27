@@ -2,6 +2,7 @@ import { z } from "zod";
 import { savedRsvpSchema, attendanceOptions } from "./rsvp";
 
 export const organizerRowSchema = savedRsvpSchema.extend({
+  event_id: z.uuid().optional(),
   guest_profiles: z.object({ full_name: z.string() }),
 });
 export type OrganizerRow = z.infer<typeof organizerRowSchema>;

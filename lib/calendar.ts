@@ -1,4 +1,4 @@
-import { event, locationLabel } from "./event";
+import { courtInstructions, formatLocation, type Event } from "./event";
 
 function escapeText(text: string) {
   return text
@@ -8,7 +8,7 @@ function escapeText(text: string) {
     .replace(/,/g, "\\,");
 }
 
-export function calendarFile() {
+export function calendarFile(event: Event, now = new Date()) {
   const stamp = (date: string) =>
     new Date(date)
       .toISOString()
@@ -17,18 +17,19 @@ export function calendarFile() {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Volei do Pesca//Convite//PT-BR",
+    "PRODID:-//Convite de Volei//Calendario//PT-BR",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     "BEGIN:VEVENT",
-    `UID:${event.date.replaceAll("-", "")}-volei-do-pesca@convite.local`,
-    `DTSTAMP:${stamp(new Date().toISOString())}`,
-    `DTSTART:${stamp(event.startsAt)}`,
-    `DTEND:${stamp(event.endsAt)}`,
+    `UID:${event.id}@convite.local`,
+    `DTSTAMP:${stamp(now.toISOString())}`,
+    `DTSTART:${stamp(event.starts_at)}`,
+    `DTEND:${stamp(event.ends_at)}`,
     `X-EVENT-TIMEZONE:${event.timezone}`,
     `SUMMARY:${escapeText(`${event.name} — ${event.age} anos`)}`,
-    `LOCATION:${escapeText(locationLabel())}`,
-    `DESCRIPTION:${escapeText(`${event.copy.intro}\n${event.copy.courts}\n${event.copy.bring}\nO ponto exato será anunciado depois.`)}`,
+    `SEQUENCE:${event.revision - 1}`,
+    `LOCATION:${escapeText(formatLocation(event).label)}`,
+    `DESCRIPTION:${escapeText(`${event.welcome_message}\n${courtInstructions(event)}\n${event.shade_message}\n${event.bring_message}`)}`,
     "STATUS:CONFIRMED",
     "END:VEVENT",
     "END:VCALENDAR",

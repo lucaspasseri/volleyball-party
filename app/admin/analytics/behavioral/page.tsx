@@ -11,7 +11,7 @@ import shared from "../report.module.css";
 import styles from "./behavioral.module.css";
 
 export const metadata: Metadata = {
-  title: "Comportamento no convite — Vôlei do Pesca",
+  title: "Comportamento no convite",
   description: "Engajamento, funis e percursos no convite.",
   robots: { index: false, follow: false },
 };

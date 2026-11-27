@@ -1,13 +1,13 @@
 export const studioPath = "/admin/analytics/data";
 export const exportPath = "/api/analytics/export";
 export const metricVersion = "goal-6";
-export const datasetVersion = 1;
+export const datasetVersion = 2;
 
 export const datasets = {
-  daily: { label: "Atividade diária", grain: "Um dia com eventos", maxDays: 366, refresh: "Publicação do pipeline" },
-  sections: { label: "Engajamento por seção", grain: "Uma seção no período", maxDays: 366, refresh: "Na consulta" },
-  funnel: { label: "Etapas do funil de RSVP", grain: "Uma etapa no período", maxDays: 31, refresh: "Na consulta" },
-  cells: { label: "Densidade espacial", grain: "Uma célula por camada, cena e período", maxDays: 366, refresh: "Na consulta" },
+  daily: { label: "Atividade diária", grain: "Um evento do convite e dia com atividade", maxDays: 366, refresh: "Publicação do pipeline" },
+  sections: { label: "Engajamento por seção", grain: "Uma seção no período para o evento do convite", maxDays: 366, refresh: "Na consulta" },
+  funnel: { label: "Etapas do funil de RSVP", grain: "Uma etapa no período para o evento do convite", maxDays: 31, refresh: "Na consulta" },
+  cells: { label: "Densidade espacial", grain: "Uma célula por camada, cena, período e evento do convite", maxDays: 366, refresh: "Na consulta" },
 } as const;
 
 export const templates = {
@@ -36,7 +36,7 @@ export const lineage: readonly Node[] = [
   { id: "event-fact", label: "Fato de eventos", layer: "Silver", grain: "Um evento no calendário suportado",
     description: "Projeção SQL dos eventos retidos para o resumo e a série diária.", measures: "Dia de São Paulo, chaves e atividade por versão",
     refresh: "Na consulta", sources: ["events"] },
-  { id: "behavior", label: "Coorte observada", layer: "Silver", grain: "Um par navegador e sessão elegível por consulta",
+  { id: "behavior", label: "Coorte observada", layer: "Silver", grain: "Um par navegador e sessão elegível por evento do convite",
     description: "Projeção ordenada e reconstrução por inatividade, com limites de volume e janela.", measures: "Sequência, alcance, atividade e cobertura",
     refresh: "Na consulta", sources: ["events"] },
   { id: "daily", label: datasets.daily.label, layer: "Gold", grain: datasets.daily.grain,

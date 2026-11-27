@@ -2466,3 +2466,9 @@ summary:focus-visible {
   border-radius: 0.4rem;
   cursor: pointer;
 }
+
+.hero h1.hero-long-title {
+  font-size: clamp(2.7rem, 7vw, 5.8rem);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

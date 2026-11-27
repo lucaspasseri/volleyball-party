@@ -72,7 +72,7 @@ test("six sections, correct date, RSVP setup state and no overflow", async ({
   await expect(page.locator(".map-top")).toContainText("MAPA GERAL");
   await expect(
     page.getByRole("link", { name: "Abrir no Google Maps" }),
-  ).toHaveAttribute("href", /Praia\+de\+Copacabana/);
+  ).toHaveAttribute("href", /query=-22\.9711%2C-43\.1822/);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -94,7 +94,7 @@ test("hero navigation and calendar download work", async ({ page }) => {
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("link", { name: "Adicionar ao calendário" }).click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe("volei-do-pesca.ics");
+  expect(download.suggestedFilename()).toBe("convite-volei.ics");
   await page
     .getByRole("link", { name: "Confirmar presença", exact: true })
     .first()

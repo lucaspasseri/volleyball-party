@@ -64,7 +64,7 @@ test("browser requires opt-in, deduplicates submissions and respects withdrawal 
   const batch = response.request().postDataJSON();
   const [view] = await events(request, "page_viewed");
   expect(view).toMatchObject({ page_path: "/", properties: {} });
-  const headers = { origin: "http://localhost:3101" };
+  const headers = { origin: "http://localhost:3101", "x-event-id": (await response.request().allHeaders())["x-event-id"] };
   const replay = await page.request.post(endpoint, { data: batch, headers });
   expect(await replay.json()).toEqual({ inserted: 0, duplicates: batch.events.length });
   expect((await page.request.get(endpoint)).status()).toBe(405);

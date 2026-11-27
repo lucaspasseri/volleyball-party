@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { calendarFile } from "../lib/calendar";
-import { event } from "../lib/event";
+import { currentEvent } from "./fixtures/event";
 
 test("ICS encodes the full event in UTC corresponding to São Paulo 9h–17h", () => {
-  const content = calendarFile();
+  const content = calendarFile(currentEvent, new Date("2026-11-27T12:00:00Z"));
   assert.match(content, /DTSTART:20270107T120000Z/);
   assert.match(content, /DTEND:20270107T200000Z/);
   assert.match(content, /X-EVENT-TIMEZONE:America\/Sao_Paulo/);
@@ -16,6 +16,6 @@ test("ICS encodes the full event in UTC corresponding to São Paulo 9h–17h", (
 });
 
 test("event falls on Thursday, January 7, 2027", () => {
-  assert.equal(new Date(event.startsAt).getUTCDay(), 4);
+  assert.equal(new Date(currentEvent.starts_at).getUTCDay(), 4);
   assert.equal(new Date("2027-01-01T12:00:00Z").getUTCDay(), 5);
 });

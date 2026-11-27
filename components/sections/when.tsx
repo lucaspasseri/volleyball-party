@@ -1,35 +1,14 @@
 import { CalendarPlus, Clock3 } from "lucide-react";
 import { Reveal } from "@/components/motion/reveal";
 import { WeatherCard } from "@/components/ui/weather-card";
-import { dateLabel, event, startHour } from "@/lib/event";
+import { formatEvent, type Event } from "@/lib/event";
 
-export function When() {
-  const date = new Date(event.startsAt);
-  const year = Number(
-    new Intl.DateTimeFormat("en", {
-      year: "numeric",
-      timeZone: event.timezone,
-    }).format(date),
-  );
-  const month =
-    Number(
-      new Intl.DateTimeFormat("en", {
-        month: "numeric",
-        timeZone: event.timezone,
-      }).format(date),
-    ) - 1;
-  const selected = Number(
-    new Intl.DateTimeFormat("en", {
-      day: "numeric",
-      timeZone: event.timezone,
-    }).format(date),
-  );
+export function When({ event }: { event: Event }) {
+  const { date, dateLabel, startHour, hoursLabel, monthName } = formatEvent(event);
+  const [year, monthNumber, selected] = date.split("-").map(Number);
+  const month = monthNumber - 1;
   const offset = new Date(Date.UTC(year, month, 1)).getUTCDay();
   const days = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  const monthName = new Intl.DateTimeFormat("pt-BR", {
-    month: "long",
-    timeZone: event.timezone,
-  }).format(date);
   return (
     <section
       id="quando"
@@ -43,29 +22,29 @@ export function When() {
             Quando<span>?</span>
           </h2>
           <p className="section-lead">
-            <time dateTime={event.startsAt}>
+            <time dateTime={event.starts_at}>
               {dateLabel},<br />
-              às {startHour} da manhã.
+              às {startHour}.
             </time>
           </p>
           <p className="body-copy">
-            Começar o ano com um mergulho, uma boa partida e gente querida. Tem
+            Um mergulho, uma boa partida e gente querida. Tem
             jeito melhor?
           </p>
           <div className="inline-note">
             <Clock3 size={20} />
-            <span>Dia inteiro de praia. Sem pressa de ir embora.</span>
+            <span>{hoursLabel}</span>
           </div>
           <a
-            href="/calendario"
+            href={`/calendario?event=${event.id}`}
             data-analytics-link="calendar"
-            download="volei-do-pesca.ics"
+            download="convite-volei.ics"
             className="button button-outline"
           >
             <CalendarPlus size={18} /> Adicionar ao calendário
           </a>
           <p className="timezone-note">
-            Horário de Brasília · {event.timezone}
+            {event.timezone}
           </p>
         </Reveal>
         <Reveal className="calendar-wrap" delay={0.12}>
@@ -115,7 +94,8 @@ export function When() {
           <span className="calendar-scribble">pode circular na agenda!</span>
         </Reveal>
         <Reveal className="weather-wrap" delay={0.2}>
-          <WeatherCard />
+          <WeatherCard key={`${event.id}:${event.revision}`} revision={`${event.id}:${event.revision}`}
+            location={event.location_name} startsAt={event.starts_at} timezone={event.timezone} />
         </Reveal>
       </div>
     </section>

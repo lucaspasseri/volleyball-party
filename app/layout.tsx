@@ -5,25 +5,11 @@ import "@fontsource/barlow-condensed/700.css";
 import "@fontsource/barlow-condensed/800.css";
 import "./globals.css";
 import { MotionProvider } from "@/components/motion/reveal";
-import { compactDate, dateLabel, event, startHour } from "@/lib/event";
 import { siteOrigin } from "@/lib/site-origin";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteOrigin()),
-  title: `${event.name} — ${event.age} verões, uma festa na areia`,
-  description: `Você foi convidado! Dia ${dateLabel}, às ${startHour}, na ${event.location.beach}. Vôlei, sol e gente querida para comemorar os ${event.age} do Pesca.`,
-  applicationName: "Vôlei do Pesca",
-  openGraph: {
-    title: `${event.name} — Você está convidado!`,
-    description: `${dateLabel} · ${startHour} · Copacabana, Rio de Janeiro. Bora comemorar os ${event.age} do Pesca com o pé na areia?`,
-    locale: "pt_BR",
-    type: "website",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: event.name,
-    description: `${event.age} verões, uma festa na areia. ${compactDate} · Copacabana.`,
-  },
+  title: "Convite de vôlei",
 };
 
 export const viewport: Viewport = { themeColor: "#173e52" };

@@ -3,7 +3,7 @@ import { parsePreference } from "./identity";
 import { analyticsError, analyticsRequestId } from "./operations";
 
 type IngestionOutcome = "accepted" | "origin" | "consent_required" | "content_type" |
-  "payload_too_large" | "invalid_events" | "invalid_timestamp" | "body_timeout" | "rate_limit" | "unavailable";
+  "payload_too_large" | "invalid_events" | "invalid_timestamp" | "body_timeout" | "stale_event" | "rate_limit" | "unavailable";
 
 export type IngestionObservation = {
   requestId: string;
@@ -119,6 +119,7 @@ export async function handleAnalyticsIngestion(
   try {
     const inserted = await insert(batch.data.events);
     details.persistenceMs = Math.round(performance.now() - startedAt);
+    if (inserted === -1) return respond(409, "stale_event");
     if (inserted === null) return respond(429, "rate_limit");
     if (!Number.isInteger(inserted) || inserted < 0 || inserted > batch.data.events.length) {
       details.error = "database_result";

@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Menu, X } from "lucide-react";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Volleyball } from "@/components/illustrations/beach";
-import { getAnalyticsPreference, trackEvent } from "@/lib/analytics/client";
+import { getAnalyticsPreference, trackEventFor } from "@/lib/analytics/client";
 import type { InvitationSection } from "@/lib/analytics/events";
 import { currentInvitationSection } from "@/lib/analytics/exposure";
 
@@ -16,7 +16,7 @@ const links = [
 ] as const;
 const mobileLinks = [...links, ["presenca", "Confirmar presença"]] as const;
 
-export function Navigation() {
+export function Navigation({ name, eventId }: { name: string; eventId: string }) {
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const reducedMotion = useReducedMotion();
@@ -25,7 +25,7 @@ export function Navigation() {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (getAnalyticsPreference() !== "allow") return;
     const currentSection = currentInvitationSection();
-    trackEvent("navigation_clicked", currentSection ? { source, currentSection } : { source }, target);
+    trackEventFor(eventId, "navigation_clicked", currentSection ? { source, currentSection } : { source }, target);
   }
   useEffect(() => {
     // Let the browser track a fresh fragment through initial layout changes.
@@ -60,12 +60,12 @@ export function Navigation() {
         <a
           href="#inicio"
           className="brand"
-          aria-label="Vôlei do Pesca, início"
+          aria-label={`${name}, início`}
           onClick={event => navigate(event, "inicio", "brand")}
         >
           <Volleyball />
           <span>
-            VÔLEI DO PESCA
+            {name.toUpperCase()}
             <span className="brand-caption">SOL, SAL E MAIS UM ANO.</span>
           </span>
         </a>

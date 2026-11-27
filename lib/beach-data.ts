@@ -3,11 +3,11 @@ import { photoSchema, type Photo } from "./characters";
 import { canPlaceSticker } from "./rsvp";
 import { getRsvpView } from "@/lib/rsvp-data";
 import { getGuest } from "@/lib/auth/server";
-import { queryValue } from "@/lib/db";
+import { queryEventValue } from "@/lib/db";
 import { sceneRowsSchema, type SceneRow } from "@/lib/beach";
 
-export async function getBeachView() {
-  const view = await getRsvpView();
+export async function getBeachView(eventId: string) {
+  const view = await getRsvpView(eventId);
   let rows: SceneRow[] = [];
   let photo: Photo | null = null;
   let unavailable = false;
@@ -15,11 +15,11 @@ export async function getBeachView() {
     try {
       const guest = await getGuest();
       const [scene, asset] = await Promise.all([
-        queryValue("select pesca.character_beach_scene($1) as value", [
+        queryEventValue(eventId, "select pesca.character_beach_scene($1) as value", [
           guest?.id ?? null,
         ]),
         guest
-          ? queryValue("select pesca.own_character_photo($1) as value", [
+          ? queryEventValue(eventId, "select pesca.own_character_photo($1) as value", [
               guest.id,
             ])
           : null,

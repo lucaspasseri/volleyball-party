@@ -1,4 +1,6 @@
-import { event } from "./event";
+import { localDateTime, type EventConfiguration } from "./event";
+
+type WeatherLocation = Pick<EventConfiguration, "starts_at" | "timezone" | "latitude" | "longitude">;
 
 export type Weather = {
   kind: "current" | "forecast";
@@ -10,14 +12,15 @@ export type Weather = {
 };
 
 type OpenMeteoData = {
+  utc_offset_seconds?: number;
   current?: {
-    time?: string;
+    time?: number;
     temperature_2m?: number;
     weather_code?: number;
     wind_speed_10m?: number;
   };
   daily?: {
-    time?: string[];
+    time?: number[];
     temperature_2m_max?: number[];
     temperature_2m_min?: number[];
     weather_code?: number[];
@@ -25,22 +28,27 @@ type OpenMeteoData = {
   };
 };
 
-export function localDate(now: Date) {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: event.timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
+export function localDate(now: Date, timezone: string) {
+  return localDateTime(now, timezone).slice(0, 10);
 }
 
 export function selectWeather(
   data: OpenMeteoData,
+  event: Pick<WeatherLocation, "starts_at" | "timezone">,
   now = new Date(),
 ): Weather | null {
-  const index = data.daily?.time?.indexOf(event.date) ?? -1;
+  const date = localDate(new Date(event.starts_at), event.timezone);
+  // The provider applies one offset across its daily forecast window.
+  const offset = data.utc_offset_seconds;
+  const index = typeof offset === "number" && Number.isFinite(offset)
+    ? data.daily?.time?.findIndex(time => {
+        if (!Number.isFinite(time)) return false;
+        const localMidnight = new Date((time + offset) * 1000);
+        return Number.isFinite(localMidnight.getTime()) && localMidnight.toISOString().slice(0, 10) === date;
+      }) ?? -1
+    : -1;
   // A daily row, rather than an estimated range, is the source of truth.
-  if (index >= 0 && localDate(now) <= event.date) {
+  if (index >= 0 && localDate(now, event.timezone) <= date) {
     const daily = data.daily!;
     const temperature = daily.temperature_2m_max?.[index];
     const minimum = daily.temperature_2m_min?.[index];
@@ -63,8 +71,8 @@ export function selectWeather(
   }
   const current = data.current;
   if (
-    current?.time &&
-    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(current.time) &&
+    typeof current?.time === "number" && Number.isFinite(current.time)
+    && Number.isFinite(new Date(current.time * 1000).getTime()) &&
     [
       current.temperature_2m,
       current.weather_code,
@@ -76,7 +84,7 @@ export function selectWeather(
       temperature: current.temperature_2m!,
       code: current.weather_code!,
       wind: current.wind_speed_10m!,
-      observedAt: `${current.time}-03:00`,
+      observedAt: new Date(current.time * 1000).toISOString(),
     };
   }
   return null;
@@ -95,9 +103,10 @@ export function weatherDescription(code: number) {
   return "Trovoadas";
 }
 
-export async function getWeather(): Promise<Weather | null> {
-  const { latitude, longitude } = event.location.coordinates;
-  const params = new URLSearchParams({
+export function weatherQuery(event: WeatherLocation) {
+  const { latitude, longitude } = event;
+  if (latitude === null || longitude === null) return null;
+  return new URLSearchParams({
     latitude: String(latitude),
     longitude: String(longitude),
     timezone: event.timezone,
@@ -105,7 +114,13 @@ export async function getWeather(): Promise<Weather | null> {
     daily:
       "weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max",
     forecast_days: "16",
+    timeformat: "unixtime",
   });
+}
+
+export async function getWeather(event: WeatherLocation): Promise<Weather | null> {
+  const params = weatherQuery(event);
+  if (!params) return null;
   try {
     const response = await fetch(
       `https://api.open-meteo.com/v1/forecast?${params}`,
@@ -115,7 +130,7 @@ export async function getWeather(): Promise<Weather | null> {
       },
     );
     if (!response.ok) return null;
-    return selectWeather(await response.json());
+    return selectWeather(await response.json(), event);
   } catch {
     return null;
   }

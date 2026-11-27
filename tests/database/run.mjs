@@ -40,8 +40,8 @@ try {
     "start",
   ]);
   started = true;
-  const url = (role) =>
-    `postgresql://${role}@localhost/postgres?host=${encodeURIComponent(root)}`;
+  const url = (role, database = "postgres") =>
+    `postgresql://${role}@localhost/${database}?host=${encodeURIComponent(root)}`;
   run("psql", [
     url("pesca_test_owner"),
     "-v",
@@ -71,14 +71,14 @@ try {
     }
     console.log(result.trim());
   };
-  if (process.argv[2] === "--e2e") {
+  if (["--e2e", "--landing"].includes(process.argv[2])) {
     child = spawn(
       process.execPath,
       [
         "node_modules/@playwright/test/cli.js",
         "test",
         "--config",
-        "playwright.rsvp.config.ts",
+        process.argv[2] === "--landing" ? "playwright.config.ts" : "playwright.rsvp.config.ts",
         ...process.argv.slice(3),
       ],
       {
@@ -150,6 +150,12 @@ try {
     assert.equal(JSON.parse(flagged.stdout).checks.find(check => check.name === "session_ownership").affected, 1);
     console.log("Analytics verifier integrity-failure exit code passed.");
     run(process.execPath, ["tests/database/analytics-pipeline.mjs"], testEnv);
+    run("psql", [url("pesca_test_owner"), "-v", "ON_ERROR_STOP=1", "-c", "create database pesca_event_test"]);
+    run(process.execPath, ["tests/database/event-migration.mjs"], {
+      ...testEnv,
+      PESCA_TEST_OWNER_URL: url("pesca_test_owner", "pesca_event_test"),
+      DATABASE_URL: url("pesca_runtime", "pesca_event_test"),
+    });
   } else {
     throw new Error("Use npm run test:db, test:e2e:rsvp, analytics:fixtures or analytics:benchmark.");
   }
