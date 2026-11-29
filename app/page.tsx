@@ -37,7 +37,7 @@ export default async function Page({
         Pular para o conteúdo
       </a>
       <Navigation name={event.name} eventId={event.id} />
-      <main id="conteudo" className="isolate min-w-0">
+      <main id="conteudo" tabIndex={-1} className="isolate min-w-0">
         <Hero name={event.name} age={event.age} location={event.location_name} city={event.city} schedule={formatEvent(event)} />
         <When event={event} />
         <Where event={event} />

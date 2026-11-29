@@ -27,7 +27,7 @@ Uma camada transparente recompõe partes das redes, gazebo, coolers, bancos, cad
 
 ## Persistência e privacidade
 
-O comando de migração do ambiente instala o schema inicial e as atualizações do catálogo em ordem. Aplique as migrações pendentes antes de publicar a nova versão. O mapa e o álbum funcionam localmente sem credenciais. A gravação e a leitura de participantes usam o PostgreSQL e as sessões do Neon Auth. [Migrações e publicação](../README.md#migrations-and-deployment)
+O comando de migração do ambiente instala o schema inicial e as atualizações do catálogo em ordem. Aplique as migrações pendentes antes de publicar a nova versão. Com o banco local migrado, o mapa e o álbum podem ser explorados sem configurar o Neon Auth. A gravação exige uma sessão do Neon Auth e uma presença confirmada. [Migrações e publicação](operations.md#migrations-and-deployment)
 
 - A tabela `sticker_placements` mantém uma linha por convidado e cena. Constraints validam o catálogo, a área e os limites da posição. O ID público da figurinha é independente do ID da conta.
 - A Server Action verifica a sessão e passa o ID do convidado à função `save_beach_sticker`. A função verifica e bloqueia a linha de RSVP durante a gravação e faz upsert. Somente quem respondeu `going` e está visível para a moderação pode salvar. O limite é de 20 chamadas por minuto por convidado elegível.
@@ -37,7 +37,7 @@ O comando de migração do ambiente instala o schema inicial e as atualizações
 
 ## Verificação
 
-As demonstrações do convite usam convidados fictícios no PostgreSQL descartável. A comparação de perspectiva documenta como a mesma composição aparece em duas larguras de tela. [Ver a praia no README](../README.md#stickers-playground) · [Comparação de perspectiva](art/perspectiva.md#comparação-visual)
+As demonstrações do convite usam convidados fictícios no PostgreSQL descartável. A comparação de perspectiva documenta como a mesma composição aparece em duas larguras de tela. [Ver a praia no README](../README.md#invitation-and-guest-experience) · [Comparação de perspectiva](art/perspectiva.md#comparação-visual)
 
 `npm test` cobre conversão de coordenadas, limites, catálogo e atalhos de área. `npm run test:e2e` verifica a página existente. `npm run test:e2e:rsvp` exercita OAuth simulado, Server Actions, seleção, arraste com zoom, toque, teclado, falha e repetição da gravação, recarga e visibilidade em uma sessão separada. O teste de banco usa PostgreSQL e os grants, funções e políticas reais da aplicação.
 
@@ -63,4 +63,4 @@ Os 22 WebP das homenagens preservam as imagens geradas de 256 × 256 px com tran
 
 As 78 imagens estão versionadas em `public/beach/stickers/<id>.webp`. O álbum e os lugares guardados usam a mesma URL estática. Os testes verificam todos os IDs, o inventário de arquivos e o tamanho e a transparência das novas imagens.
 
-A migração `004_tribute_stickers.sql` aceita os 78 IDs na coluna existente `sticker_id`. O catálogo é definido em TypeScript. Aplicar a migração não cria convidados, respostas nem posições. O histórico transacional impede reaplicar a mesma versão. O comando de migração deve corresponder ao destino do banco usado pelo servidor. [Migrações e publicação](../README.md#migrations-and-deployment)
+A migração `004_tribute_stickers.sql` aceita os 78 IDs na coluna existente `sticker_id`. O catálogo é definido em TypeScript. Aplicar a migração não cria convidados, respostas nem posições. O histórico transacional impede reaplicar a mesma versão. O comando de migração deve corresponder ao destino do banco usado pelo servidor. [Migrações e publicação](operations.md#migrations-and-deployment)

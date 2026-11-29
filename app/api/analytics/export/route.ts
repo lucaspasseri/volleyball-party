@@ -1,6 +1,6 @@
 import { type NextRequest } from "next/server";
 import { readStudioParams } from "@/lib/analytics/studio/contract";
-import { serializeCsv } from "@/lib/analytics/studio/serialization";
+import { serializeCsv } from "@/lib/csv";
 import { exportForOrganizer } from "@/lib/analytics/studio/server";
 
 export const dynamic = "force-dynamic";

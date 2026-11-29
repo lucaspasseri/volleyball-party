@@ -4,13 +4,13 @@ import { stickerCollections, stickerIds } from "../stickers";
 
 export const ANALYTICS_BATCH_SIZE = 20;
 export const ANALYTICS_BODY_BYTES = 8_192;
-export const ACTIVITY_INTERVAL_SECONDS = 15;
+const ACTIVITY_INTERVAL_SECONDS = 15;
 export const ACTIVITY_INTERVAL_MS = ACTIVITY_INTERVAL_SECONDS * 1000;
 export const invitationSections = ["inicio", "quando", "onde", "como", "presenca", "expectativas"] as const;
 export type InvitationSection = (typeof invitationSections)[number];
 export const analyticsDevices = ["mobile", "desktop", "tablet", "unknown"] as const;
 export type AnalyticsDevice = (typeof analyticsDevices)[number];
-export const rsvpFailureCategories = ["validation", "session_expired", "invite_required", "rate_limited", "unavailable", "network", "sign_in"] as const;
+const rsvpFailureCategories = ["validation", "session_expired", "invite_required", "rate_limited", "unavailable", "network", "sign_in"] as const;
 export type RsvpFailureCategory = (typeof rsvpFailureCategories)[number];
 export const playgroundScene = beachScene.id;
 
@@ -63,7 +63,7 @@ const sessionActivity = z.discriminatedUnion("version", [
       activeSeconds === Math.floor(intervals.reduce((sum, span) => sum + span.fromMs - span.toMs, 0) / 1000)),
   }),
 ]);
-export const rsvpCompletedEventSchema = z.strictObject({
+const rsvpCompletedEventSchema = z.strictObject({
   ...fields,
   id: z.uuid({ version: "v8" }),
   name: z.literal("rsvp_completed"),
@@ -130,7 +130,6 @@ const browserEvents = [
   }), playgroundSection),
 ] as const;
 export const browserEventSchema = z.discriminatedUnion("name", browserEvents);
-export const analyticsEventSchema = z.discriminatedUnion("name", [...browserEvents, rsvpCompletedEventSchema]);
 export const analyticsEventNames = [...browserEvents, rsvpCompletedEventSchema].map(event =>
   ("shape" in event ? event : event.options[0]).shape.name.value);
 export const analyticsBatchSchema = z.strictObject({
@@ -138,8 +137,6 @@ export const analyticsBatchSchema = z.strictObject({
 });
 
 export type BrowserEvent = z.infer<typeof browserEventSchema>;
-export type AnalyticsEvent = z.infer<typeof analyticsEventSchema>;
-export type RsvpCompletedEvent = z.infer<typeof rsvpCompletedEventSchema>;
 
 type SectionEvent = "section_viewed" | "section_revisited" | "navigation_clicked";
 export type TrackEventInput = {

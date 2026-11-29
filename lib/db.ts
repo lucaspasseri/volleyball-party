@@ -1,5 +1,5 @@
 import "server-only";
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
 
 let pool: Pool | undefined;
 
@@ -39,24 +39,11 @@ export async function queryValue(
 // Only an authenticated analytics read uses this transaction and server-side
 // timeout. A failed query releases its connection after rollback.
 export async function queryAnalyticsValue(statement: string, params: readonly unknown[] = []): Promise<unknown> {
-  const client = await databasePool().connect();
-  let discardConnection = false;
-  try {
-    await client.query("begin read only");
+  return inTransaction("begin read only", async client => {
     await client.query("set local statement_timeout = '5s'");
     const { rows } = await client.query<{ value: unknown }>(statement, [...params]);
-    await client.query("commit");
     return rows[0]?.value;
-  } catch (error) {
-    try {
-      await client.query("rollback");
-    } catch {
-      discardConnection = true;
-    }
-    throw error;
-  } finally {
-    client.release(discardConnection);
-  }
+  });
 }
 
 export class StaleEventError extends Error {
@@ -71,17 +58,25 @@ export async function queryEventValue(
   params: readonly unknown[] = [],
   writing = false,
 ): Promise<unknown> {
-  const client = await databasePool().connect();
-  let discardConnection = false;
-  try {
-    await client.query(writing ? "begin" : "begin isolation level repeatable read read only");
+  const begin = writing ? "begin" : "begin isolation level repeatable read read only";
+  return inTransaction(begin, async client => {
     const { rows } = await client.query<{ matches: boolean }>(
       "select pesca.use_active_event($1, $2) as matches", [eventId, writing],
     );
     if (!rows[0]?.matches) throw new StaleEventError();
     const result = await client.query<{ value: unknown }>(statement, [...params]);
-    await client.query("commit");
     return result.rows[0]?.value;
+  });
+}
+
+async function inTransaction(begin: string, operation: (client: PoolClient) => Promise<unknown>) {
+  const client = await databasePool().connect();
+  let discardConnection = false;
+  try {
+    await client.query(begin);
+    const value = await operation(client);
+    await client.query("commit");
+    return value;
   } catch (error) {
     try {
       await client.query("rollback");

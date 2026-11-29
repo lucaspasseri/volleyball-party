@@ -1,6 +1,8 @@
 # Event configuration and reuse
 
-## Repository audit
+## Goal 8A migration context
+
+The table records the design inputs behind migrations 018–020.
 
 | Area | Existing dependency | Required change |
 | --- | --- | --- |
@@ -16,7 +18,7 @@ Migrations 001–017 provide no second event identifier. All existing event data
 
 ## Edit the current invitation
 
-Sign in with the organizer's Google account on the invitation. Open **Lista do organizador → Configurações do evento** at `/admin/event`. Edit the saved fields and choose **Salvar configurações**. The date and time inputs use the selected IANA time zone. When changing venues, update both coordinates or clear them to use a named map destination. Weather lookup requires coordinates.
+Sign in with the organizer's Google account on the invitation. Open **Lista do organizador → Configurações do evento** at `/admin/event`. Edit the saved fields and choose **Salvar configurações**. This changes the selected environment immediately after saving. The date and time inputs use the selected IANA time zone. When changing venues, update both coordinates or clear them to use a named map destination. Weather lookup requires coordinates.
 
 If the event has RSVPs, the form asks for acknowledgment before changing its schedule or venue. Existing records stay attached to the same UUID. Notify guests directly if needed. They may need to download the calendar file again. Calendar files generated after migration keep the event's UUID-based UID and advance the sequence on save. A file downloaded before migration used a date-based UID and can appear as a second entry on reimport. A revision check prevents an older editing session from overwriting a newer save.
 

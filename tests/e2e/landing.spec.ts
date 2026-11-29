@@ -43,7 +43,7 @@ test.afterEach(async ({ page }) => {
 
 test("six sections, correct date, RSVP setup state and no overflow", async ({
   page,
-}) => {
+}, testInfo) => {
   await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
   await expect(page.locator("h1")).toContainText("VÔLEI");
   for (const id of [
@@ -85,6 +85,27 @@ test("six sections, correct date, RSVP setup state and no overflow", async ({
       ).__pageErrors(),
     ),
   ).toEqual([]);
+  if (process.env.CAPTURE_DOCS === "1") {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ ...size, height: testInfo.project.name === "mobile" ? 900 : 820 });
+    await page.reload();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await expect(page.locator("h1")).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath("invitation.png"),
+      animations: "disabled",
+      scale: "css",
+      style: "nextjs-portal { display: none }",
+    });
+  }
+});
+
+test("the keyboard skip link moves focus to the invitation", async ({ page }) => {
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Pular para o conteúdo" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
 });
 
 test("hero navigation and calendar download work", async ({ page }) => {

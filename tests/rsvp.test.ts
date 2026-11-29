@@ -191,12 +191,12 @@ test("CSV preserves quotes and newlines and neutralizes spreadsheet formulas", (
   const csv = attendanceCsv([
     {
       ...saved,
-      guest_profiles: { full_name: '  =HYPERLINK("evil")' },
+      guest_profiles: { full_name: '  ＝HYPERLINK("evil")' },
       message: 'Oi, "Pesca"\nPraia!',
     },
   ]);
   assert.ok(csv.startsWith("\uFEFF"));
-  assert.ok(csv.includes('"\'  =HYPERLINK(""evil"")"'));
+  assert.ok(csv.includes('"\'  ＝HYPERLINK(""evil"")"'));
   assert.ok(csv.includes('"Oi, ""Pesca""\nPraia!"'));
   assert.equal(csv.includes(saved.guest_id), false);
 });

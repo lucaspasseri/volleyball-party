@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dailyArtifact } from "../lib/analytics/studio/artifacts";
 import { appliedFilters, readStudioParams } from "../lib/analytics/studio/contract";
-import { contentHash, metricCells, serializeCsv } from "../lib/analytics/studio/serialization";
+import { contentHash, metricCells } from "../lib/analytics/studio/serialization";
+import { serializeCsv } from "../lib/csv";
 
 const now = new Date("2026-11-27T01:30:00Z");
 const dates = { de: "2026-11-01", ate: "2026-11-26" };

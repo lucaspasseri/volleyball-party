@@ -11,9 +11,5 @@ export default defineConfig([
     // These existing anchors intentionally perform a full navigation.
     rules: { "@next/next/no-html-link-for-pages": "warn" },
   },
-  {
-    files: ["app/organizador/page.tsx"],
-    rules: { "react-hooks/error-boundaries": "warn" },
-  },
   globalIgnores([".next*/**", "test-results*/**", "playwright-report/**"]),
 ]);

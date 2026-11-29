@@ -5,7 +5,8 @@ import { recentDates } from "../reporting/filters";
 import { calculateMetrics } from "../reporting/metrics";
 import type { SpatialReport } from "../spatial/contract";
 import type { DailyRow, StudioParams } from "./contract";
-import { metricCells, type Cell, type Table } from "./serialization";
+import type { CsvCell as Cell, CsvTable as Table } from "../../csv";
+import { metricCells } from "./serialization";
 
 type Summary = Readonly<Record<string, Cell>>;
 export type NamedTable = Table & { id: string; label: string };

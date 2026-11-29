@@ -51,7 +51,7 @@ function validateSchedule(value: z.infer<typeof timestamps>, ctx: z.RefinementCt
   }
 }
 
-export const eventConfigurationSchema = details.extend(timestamps.shape)
+const eventConfigurationSchema = details.extend(timestamps.shape)
   .superRefine(validateDetails).superRefine(validateSchedule);
 export const eventSchema = details.extend(timestamps.shape).extend({
   id: z.uuid(),

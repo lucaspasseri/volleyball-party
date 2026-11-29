@@ -49,13 +49,16 @@ The read-only reconcile command compares all daily rows and such counts as exclu
 ## Authorized production rollout
 
 1. Confirm the canonical Netlify deploy and isolated preview configuration following [production readiness](production-readiness.md). Run the isolated tests and perform organizer smoke tests in preview first.
-2. With an authorized direct owner connection, confirm a production restore point and apply the two migrations during a low-traffic window. Migration 016 creates the event projection, daily table, pipeline state and dirty-date triggers. Migration 017 replaces the overview implementation with the same function signature and added conditional use of daily buckets. Existing source records and rollout compatibility are preserved. The migrations share the existing transactional runner and advisory migration lock.
-3. Initialize from retained data, run required historical backfills, drain pending changes and reconcile. A failed migration rolls back as a transaction. For application rollback, the old app remains compatible with the overview SQL signature. For a SQL rollback, add a forward migration restoring the prior report definition before removing any dependent models. Keeping unused tables during rollback preserves run history.
+2. With an authorized direct owner connection, confirm a restore point and apply pending migrations through 020 during a low-traffic window. Migrations 016–017 introduce the mart and its use in the overview. Migrations 018–020 assign retained participation, analytics and publications to the seeded event. Check the schema and counts on a restored copy first. [Event rollout](../EVENTS.md#migration-and-deployment)
+3. Check publication status first. Initialize from retained data if no publication exists, then drain pending changes and reconcile. Use a backfill only for a known historical range. A failed migration rolls back as a transaction. For application rollback, check compatibility against the applied migration and active event before switching builds. Restore prior report behavior through a forward migration if required. Keeping unused tables during rollback preserves run history.
 4. Deploy the app in Netlify. Inspect overview daily, hourly and section filters, then behavioral and spatial views. As organizer, inspect status, compare equivalent periods and download an allowed CSV and report JSON. Check unauthorized API responses and private cache headers. All fixture writes belong to disposable or preview environments.
 
 ```sh
 npm run db:migrate:production
+npm run analytics:pipeline -- production status
+# Only if the first publication is missing:
 npm run analytics:pipeline -- production full
+# Only for an approved historical repair window:
 npm run analytics:pipeline -- production backfill 2026-11-11 2026-11-17 --plan
 npm run analytics:pipeline -- production backfill 2026-11-11 2026-11-17
 npm run analytics:pipeline -- production incremental

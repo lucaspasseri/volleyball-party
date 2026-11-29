@@ -14,6 +14,7 @@
   --cream: #fcf7e9;
   --sun: #f8c74b;
   --coral: #e87555;
+  --coral-accent: #bd5038;
   --teal: #2c8c93;
   --muted: #52656b;
   --display: "Barlow Condensed", sans-serif;
@@ -58,7 +59,7 @@ a {
 a:focus-visible,
 button:focus-visible,
 input:focus-visible {
-  outline: 3px solid var(--coral);
+  outline: 3px solid var(--coral-accent);
   outline-offset: 5px;
 }
 ::selection {
@@ -85,7 +86,7 @@ h2 {
   letter-spacing: -0.025em;
 }
 h2 > span {
-  color: var(--coral);
+  color: var(--coral-accent);
 }
 h3 {
   font: 600 2.25rem/1.05 var(--display);
@@ -735,6 +736,7 @@ h3 {
   font-size: 0.78rem;
 }
 .how {
+  --coral-accent: var(--coral);
   /* This wave is inside the section. Leave a little cream above its crest. */
   scroll-margin-top: clamp(8px, 1.5svh, 16px);
   position: relative;
@@ -2098,7 +2100,7 @@ h3 {
 textarea:focus-visible,
 select:focus-visible,
 summary:focus-visible {
-  outline: 3px solid var(--coral);
+  outline: 3px solid var(--coral-accent);
   outline-offset: 3px;
 }
 .rsvp-live label span {
@@ -2138,7 +2140,7 @@ summary:focus-visible {
   font-size: 1.7rem;
 }
 .attendance-card:focus-within {
-  outline: 3px solid var(--coral);
+  outline: 3px solid var(--coral-accent);
   outline-offset: 3px;
 }
 .rsvp-live .attendance-card input {

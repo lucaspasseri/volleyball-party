@@ -67,6 +67,13 @@ test("inspects lineage and execution history, downloads, and regenerates report 
     await page.getByLabel("Conjunto para inspecionar").selectOption("event-fact");
   }
   await expect(page.getByRole("heading", { name: "Fato de eventos" })).toBeVisible();
+  if (process.env.CAPTURE_DOCS === "1" && testInfo.project.name === "desktop") {
+    await page.getByRole("region", { name: "Catálogo e linhagem" }).screenshot({
+      path: testInfo.outputPath("data-lineage.png"),
+      scale: "css",
+      style: "nextjs-portal { display: none }",
+    });
+  }
 
   await page.getByLabel("Data inicial").fill(start);
   await page.getByLabel("Data final").fill(end);

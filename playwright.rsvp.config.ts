@@ -29,7 +29,7 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 120000,
       env: {
-        RSVP_TEST_DIST_DIR: production ? ".next" : ".next-rsvp-test",
+        RSVP_TEST_DIST_DIR: production ? process.env.RSVP_TEST_DIST_DIR || ".next" : ".next-rsvp-test",
         NEON_AUTH_BASE_URL: "http://127.0.0.1:54326/test/auth",
         NEON_AUTH_COOKIE_SECRET: "test-cookie-secret-only-for-playwright",
         SITE_URL: "http://localhost:3101",

@@ -7,7 +7,7 @@ flowchart LR
   API[Consented browser events] --> B[(Accepted analytics events)]
   RSVP[Attributed RSVP save] --> B
   B --> S[Event fact view]
-  B --> Q[(Dirty calendar dates)]
+  B --> Q[(Dirty event and day keys)]
   S --> R[Daily rollup]
   B --> C[Independent source reconciliation]
   Q --> R --> P[(Published daily mart)]
@@ -35,20 +35,41 @@ flowchart LR
 
 ```mermaid
 erDiagram
+  EVENTS ||--o{ ANALYTICS_EVENTS : contains
+  EVENTS ||--o{ ANALYTICS_DIRTY_DAYS : queues
+  EVENTS ||--o{ ANALYTICS_DAILY : contains
   ANALYTICS_EVENTS ||--o| ANALYTICS_EVENT_FACT : projects
   REPORTING_DAY ||--o{ ANALYTICS_EVENT_FACT : groups
   EVENT_KIND ||--o{ ANALYTICS_EVENT_FACT : classifies
   BROWSER_SESSION ||--o{ ANALYTICS_EVENT_FACT : observed_in
-  REPORTING_DAY ||--o| ANALYTICS_DAILY : aggregates
+  REPORTING_DAY ||--o{ ANALYTICS_DAILY : aggregates
   PIPELINE_RUN ||--o{ ANALYTICS_DAILY : publishes
   SCENE_VERSION ||--o{ SPATIAL_CELL : defines
 ```
 
 The date dimension is a stable key and query-generated spine. Event kinds and invitation sections use stable allowlisted identifiers. Spatial regions use the existing database catalog keyed by scene and region. Sticker and collection keys use existing catalogs. Coarse device is read only when already present. Display labels can change without rekeying historical data. A change to geometry or sticker classification that affects the meaning of an old measurement requires a versioned definition. Current layouts use one version.
 
+The view, reports and mart carry the invitation event UUID. The runtime reports on the active event. The operator can select a historical event with a transaction-local setting and the owner connection. Pipeline coordination and the publication checkpoint span events. [Scope and historical queries](../EVENTS.md#configuration-and-data-ownership) · [Current SQL](../../db/020_event_analytics.sql)
+
 ## Additivity
 
 Counts of accepted events can be summed across disjoint dates. Distinct visitors, distinct sessions and distinct playground interactors can recur across days. Period distinct counts must be calculated from eligible facts. Conversion ratios, behavioral percentiles and activity durations must be evaluated on their original populations and intervals. In the PostgreSQL regression fixture, daily unique visitors are 1 and 3, while the two-day unique total is 3. The daily conversion rates are 100% and 0%, while period conversion is 1 of 3 eligible visitors. Overlapping activity samples yield an interval union of five seconds.
+
+### Trace a daily dashboard point
+
+For an unfiltered daily overview, the dashboard's **Visualizações da página** series reads the `page_viewed` count from a clean published bucket when available. If the selected range is pending, it groups facts directly. The owner can trace a point on the disposable overview fixture with this read-only query. Both counts represent observations from the active invitation.
+
+```sql
+select
+  (select count(*) from pesca.analytics_event_fact
+   where event_id = pesca.current_event_id()
+     and day = date '2026-11-11' and name = 'page_viewed') as source_count,
+  (select (event_counts->>'page_viewed')::integer from pesca.analytics_daily
+   where event_id = pesca.current_event_id()
+     and day = date '2026-11-11') as mart_count;
+```
+
+The fact view retains the raw observation ID, so its rows can be traced to `pesca.analytics_events.id`. A daily export includes the same per-event-kind columns. A missing mart row or event-kind key can yield SQL null in this diagnostic. Confirm publication status before interpreting the values. [Overview fixture](../../tests/fixtures/analytics-report.sql) · [Current overview and publication SQL](../../db/020_event_analytics.sql)
 
 ## Processing, lineage and recovery
 
@@ -68,7 +89,7 @@ flowchart TD
   Retry --> Build
 ```
 
-The CLI acquires a PostgreSQL session advisory lock on a direct connection and records a durable running row before opening the work transaction. A same-key transaction lock protects SQL entry points and the job record. The work transaction uses repeatable read. It selects dirty dates in date order, or uses a requested backfill range, or rebuilds all retained candidates for a full run. One source-backed aggregate and an independently grouped source comparison must agree before the publication, dirty-key removal and successful run record commit together. Reconciliation compares all measures, including missing or extra dates. The full pipeline is transactional and limited by the operator statement timeout. Large historical intervals can be processed in separate backfills of up to 366 dates after initialization.
+The CLI acquires a PostgreSQL session advisory lock on a direct connection and records a durable running row before opening the work transaction. A same-key transaction lock protects SQL entry points and the job record. The work transaction uses repeatable read. It selects dirty dates in date order, or uses a requested backfill range, or rebuilds all retained candidates for a full run. Each date can include several invitation events. Aggregation and independent reconciliation both use event/day grain. Publication, dirty-key removal and the successful run record commit together. Reconciliation compares all measures, including missing or extra partitions. The full pipeline is transactional and limited by the operator statement timeout. Large historical intervals can be processed in separate backfills of up to 366 dates after initialization. [Runbook and on-demand scheduler](operational-runbook.md)
 
 Each source mutation marks both old and new dates when applicable. It records the change in the same transaction as the source. The first mark time tracks waiting age, and subsequent writes to the same date update the row version. A writer that commits first can force a serialization retry when the pipeline consumes the prior version. A writer that commits afterward leaves a dirty key for the next run. Receipt timestamps are displayed as source observations. Processing tracks transactional invalidation keys and the last successful publication UUID. A late event is therefore eligible even if its occurrence time precedes previously processed data.
 

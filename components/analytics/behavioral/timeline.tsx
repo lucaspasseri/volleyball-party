@@ -10,7 +10,7 @@ const icons = {
   completed: CircleCheck,
 } as const;
 
-export function SessionTimeline({ actions }: { actions: ReturnType<typeof toTimeline> }) {
+function SessionTimeline({ actions }: { actions: ReturnType<typeof toTimeline> }) {
   return (
     <ol className={styles.timeline}>
       {actions.map((action, index) => {

@@ -1,6 +1,6 @@
 # RSVP e lista de convidados
 
-O Google autentica o convidado via Managed Better Auth. O SDK da Neon processa o retorno do OAuth, cria os cookies e verifica a sessão nas operações do servidor. O aplicativo usa o ID autenticado para vincular o perfil, a resposta e a figurinha da praia ao evento ativo. A configuração da Neon está no [README](../README.md#guest-accounts-and-database).
+O Google autentica o convidado via Managed Better Auth. O SDK da Neon processa o retorno do OAuth, cria os cookies e verifica a sessão nas operações do servidor. O aplicativo usa o ID autenticado para vincular o perfil, a resposta e a figurinha da praia ao evento ativo. A configuração da Neon está no [guia de operações](operations.md#local-setup).
 
 A seção de presença mostra a contagem de confirmações. O botão **Descubra quem já confirmou presença!** carrega os primeiros nomes compartilhados e as fotos autorizadas. A lista pode ser fechada a qualquer momento, e o formulário de confirmação fica disponível independentemente da lista.
 

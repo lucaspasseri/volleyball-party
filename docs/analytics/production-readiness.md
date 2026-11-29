@@ -3,7 +3,7 @@
 | Environment | Database and identity |
 | --- | --- |
 | Local | Set `SITE_URL` to the exact local origin. Use a development database and matching Neon Auth configuration. |
-| Automated tests | The harness supplies a disposable socket, a local auth fixture and a synthetic key. The unauthenticated landing suite and CI build explicitly disable external database and auth access. |
+| Automated tests | The harness supplies a disposable socket, a local auth fixture and a synthetic key. The unauthenticated landing suite uses its disposable database with Auth disabled. The CI build uses empty app database and Auth settings. |
 | Deploy previews | Set the exact HTTPS preview origin, an isolated Neon test branch or project, matching auth credentials, and an independent analytics key. Permit synthetic writes only on this isolated environment. |
 | Production | Set the canonical HTTPS origin, the pooled runtime URL for the production branch and matching managed auth credentials. Keep the analytics HMAC key stable. |
 
@@ -27,9 +27,10 @@ npm run db:migrate:production
 | 014 | Adds the bounded compact behavioral projection alongside the old function and introduces a finite-timestamp check for new or updated rows. `NOT VALID` avoids a historical scan. The table lock is still acquired, so apply during a low-traffic window. |
 | 015 | Adds the organizer-only readiness function. All existing indexes remain in place. |
 | 016 | Adds the event fact view, transactionally invalidated daily mart, pipeline records, and organizer-only Data Studio readers. The app keeps using live data until the first publication. |
-| 017 | Routes eligible unfiltered daily dashboard buckets through published data. The previous signature and fallback stay available during rollout. |
+| 017 | Routes eligible unfiltered daily dashboard buckets through published data with a live fallback. |
+| 018–020 | Seed the active event, attach retained participation and analytics, and scope daily publication by event and day. [Event migration guide](../EVENTS.md#migration-and-deployment) |
 
-A failed migration transaction rolls back automatically. On application rollback, retain the new schema. The old app can use the original behavioral projection. Its standalone RSVP analytics writer remains revoked, so attribution pauses during rollback. The current RSVP action falls back to the plain save after a database configuration failure that rolled back the attributed statement. Prefer a forward fix to restore telemetry without weakening the runtime privileges. Review historical timestamp anomalies before considering separate constraint validation.
+A failed migration transaction rolls back automatically. Check schema and active-event compatibility before rolling back the application build. During the original 012 rollout, standalone RSVP analytics writers lost runtime execution rights. The current RSVP action falls back to the plain save after a database configuration failure that rolled back the attributed statement. Prefer a forward fix to restore telemetry with existing runtime privileges. Review historical timestamp anomalies before considering separate constraint validation.
 
 ## Read-only smoke test
 
@@ -40,9 +41,9 @@ curl -sS -D - -o /dev/null https://volleyball-party.paxeri.dev/api/analytics/eve
 curl -sS -D - -o /dev/null https://volleyball-party.paxeri.dev/api/analytics/health
 ```
 
-Check the invitation loads on the canonical origin. From a signed-out browser, verify the dashboards show the organizer restriction and the health API returns a generic `401`. A signed-in non-organizer must receive the restriction and a generic `403` from the health API. For the deployed build, GET on the write endpoint returns `405`. An empty same-origin POST without the consent cookie should return `403` before any write. As an authorized organizer, open all three dashboard tabs and **Estado das métricas**. Confirm its response has `private, no-store`, database and report checks succeed, and freshness is consistent with the last known activity. Inspect browser responses for aggregate data only and server logs for recent sanitized outcomes.
+Check the invitation loads on the canonical origin. From a signed-out browser, verify the dashboards show the organizer restriction and the health API returns a generic `401`. A signed-in non-organizer must receive the restriction and a generic `403` from the health API. For the deployed build, GET on the write endpoint returns `405`. An empty same-origin POST without the consent cookie should return `403` before any write. As an authorized organizer, open overview, behavioral, spatial and Data Studio views and **Estado das métricas**. Confirm its response has `private, no-store`, database and report checks succeed, and freshness is consistent with the last known activity. Inspect browser responses for aggregate data only and server logs for recent sanitized outcomes.
 
-The 27 November 2026 anonymous checks received HTTP 403 with private, no-store cache control on the invitation, three dashboards and both analytics paths. The response only established that anonymous requests were blocked from this environment. Migrations 012–015 were subsequently applied to the configured development and production databases. Read-only checks confirmed all 15 migration checksums, the new functions and grants, the legacy writer revocations, and the timestamp constraint in both environments. Application deployment, signed-in organizer checks, freshness, and accepted ingestion remain outstanding. Synthetic events and RSVPs ran only in disposable local clusters. Verify accepted writes with the preview branch.
+See the [Goal 8B verification record](../consolidation.md#verification) for current hosted observations and the [birthday checklist](../operations.md#before-sharing-the-invitation) for remaining operator checks. The [Goal 6 implementation report](implementation-report.md) records its earlier smoke test and migration checks.
 
 ## Privacy and retention
 
@@ -50,4 +51,4 @@ The existing cleanup defaults to 90 days after receipt and is a dry run without 
 
 Brazilian LGPD Articles 8, 16 and 18 address consent withdrawal, retention exceptions and deletion requests. Review the notice, scope of consent, operator contact, retention and a practical rights-request procedure with the controller. Technical controls alone cannot establish legal compliance. [Brazilian LGPD statutory text](https://planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm)
 
-The Goal 7 [production rollout and scheduling checklist](operational-runbook.md#authorized-production-rollout) covers migrations 016–017, initial reconstruction and protected export verification.
+The [production rollout and scheduling checklist](operational-runbook.md#authorized-production-rollout) covers pending migrations through 020, initial reconstruction and protected export verification.
