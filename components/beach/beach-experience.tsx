@@ -26,6 +26,8 @@ import {
 } from "@/lib/characters";
 import { StickerArt } from "./sticker-art";
 import { SceneViewport, type CameraTarget } from "./scene-viewport";
+import { SpeechComposer } from "./speech-composer";
+import { speechMessageSchema } from "@/lib/speech-message";
 
 const Gallery = dynamic(() => import("./sticker-gallery"));
 type Props = {
@@ -51,6 +53,8 @@ export function BeachExperience({
   const own = rows.find((r) => r.mine);
   const [album, setAlbum] = useState(false);
   const [draft, setDraft] = useState<Placement | null>(null);
+  const [speechValue, setSpeechValue] = useState("");
+  const [focusComposer, setFocusComposer] = useState(false);
   const [active, setActive] = useState<ZoneId | null>(null);
   const [focus, setFocus] = useState<CameraTarget | null>(null);
   const [pending, setPending] = useState(false);
@@ -58,6 +62,8 @@ export function BeachExperience({
   const [settled, setSettled] = useState(false);
   const count = rows.filter((r) => r.shared).length;
   const others = rows.filter((row) => !row.mine).map(feet);
+  const speech = speechMessageSchema.safeParse(speechValue);
+  const speechPreview = speech.success ? speech.data : undefined;
   function pick(sticker_id: SceneStickerId, character?: Character) {
     trackEventFor(eventId, "sticker_selected", stickerProperties(sticker_id));
     const zone_id = active ?? own?.zone_id ?? sceneSticker(sticker_id).zone;
@@ -66,11 +72,24 @@ export function BeachExperience({
       ? { ...feet(previous), zone_id: previous.zone_id }
       : suggestSpot(zone_id, others, sticker_id);
     const next = placementAt(point, sticker_id);
-    setDraft({ ...next, character });
+    setDraft({ ...next, character, speech_message: previous?.speech_message ?? null });
+    if (!draft) setSpeechValue(own?.speech_message ?? "");
+    setFocusComposer(false);
     setConfirmed(false);
     setActive(next.zone_id);
     setFocus({ point: feet(next) });
     setAlbum(false);
+    setMessage("");
+    setSettled(false);
+  }
+  function editSpeech() {
+    if (!own) return;
+    const { sticker_id, zone_id, x, y, character, speech_message } = own;
+    setDraft({ sticker_id, zone_id, x, y, character, speech_message });
+    setSpeechValue(speech_message ?? "");
+    setFocusComposer(true);
+    setConfirmed(Boolean(character));
+    setActive(zone_id);
     setMessage("");
     setSettled(false);
   }
@@ -89,11 +108,14 @@ export function BeachExperience({
     setMessage("");
   }
   async function save() {
-    if (!draft || pending) return;
+    if (!draft || pending || !speech.success) return;
     const measure = getAnalyticsPreference() === "allow";
     setPending(true);
     try {
-      const result = await saveBeachSticker(eventId, draft, confirmed);
+      const result = await saveBeachSticker(eventId, {
+        ...draft,
+        speech_message: speech.data === (draft.speech_message ?? null) ? undefined : speech.data,
+      }, confirmed);
       setMessage(result.message);
       if (result.ok) {
         const measurement = measure && result.measurement;
@@ -126,28 +148,35 @@ export function BeachExperience({
               ? "A praia espera a turma"
               : `${count} ${count === 1 ? "figurinha" : "figurinhas"} na praia`}
         </div>
-        <button
-          className="beach-album-button"
-          disabled={pending}
-          onClick={() => {
-            trackEventFor(eventId, "sticker_picker_opened", { scene: playgroundScene });
-            setAlbum(true);
-          }}
-        >
-          <Sticker size={18} />
-          {canEdit
-            ? draft
-              ? "Trocar figurinha"
+        <div className="beach-action-buttons">
+          {canEdit && own && !draft && (
+            <button className="beach-message-edit" disabled={pending} onClick={editSpeech}>
+              {own.speech_message ? "Editar mensagem" : "Adicionar mensagem"}
+            </button>
+          )}
+          <button
+            className="beach-album-button"
+            disabled={pending}
+            onClick={() => {
+              trackEventFor(eventId, "sticker_picker_opened", { scene: playgroundScene });
+              setAlbum(true);
+            }}
+          >
+            <Sticker size={18} />
+            {canEdit
+              ? draft
+                ? "Trocar figurinha"
               : own
                 ? "Editar meu lugar"
                 : "Escolher figurinha"
-            : "Ver figurinhas"}
-        </button>
+              : "Ver figurinhas"}
+          </button>
+        </div>
       </div>
       {draft && canEdit && (
         <div className="beach-editor">
           <StickerArt id={draft.sticker_id} {...draft.character} size={58} />
-          <div>
+          <div className="beach-editor-details">
             <strong>{sceneSticker(draft.sticker_id).name}</strong>
             <p>Escolha uma área, toque no mapa ou arraste sua figurinha.</p>
             {draft.character && (
@@ -164,14 +193,21 @@ export function BeachExperience({
             )}
             <small>
               {shared
-                ? "Seu primeiro nome e sua figurinha ficarão visíveis na praia."
-                : "Só você vê sua figurinha. A visibilidade é definida na confirmação de presença."}
+                ? "Seu primeiro nome, sua figurinha e sua mensagem ficarão visíveis na praia."
+                : "Só você vê sua figurinha e sua mensagem. A visibilidade é definida na confirmação de presença."}
             </small>
           </div>
+          <SpeechComposer
+            value={speechValue}
+            preview={speechPreview}
+            disabled={pending}
+            focus={focusComposer}
+            onChange={setSpeechValue}
+          />
           <div className="editor-buttons">
             <button
               className="button button-small"
-              disabled={pending || Boolean(draft.character && !confirmed)}
+              disabled={pending || !speech.success || Boolean(draft.character && !confirmed)}
               onClick={save}
             >
               <Check size={17} />
@@ -204,6 +240,7 @@ export function BeachExperience({
         eventId={eventId}
         rows={rows}
         draft={canEdit ? draft : null}
+        draftMessage={speechPreview ?? null}
         others={others}
         pending={pending}
         active={active}

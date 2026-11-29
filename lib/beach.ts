@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { artPoint, beachAspect } from "./beach-art";
 import { stickerProfile, stickerWidth } from "./beach-perspective";
+import { speechMessageSchema } from "./speech-message";
 import {
   characterSchema,
   isCharacter,
@@ -269,7 +270,10 @@ export const placementPositionSchema = z.strictObject({
     .min(inset.y)
     .max(1 - inset.y),
 });
-const placementFields = placementPositionSchema.extend({ character: characterSchema.optional() });
+const placementFields = placementPositionSchema.extend({
+  character: characterSchema.optional(),
+  speech_message: speechMessageSchema.optional(),
+});
 function validComposition(p: z.infer<typeof placementFields>) {
   return isCharacter(p.sticker_id) === Boolean(p.character);
 }

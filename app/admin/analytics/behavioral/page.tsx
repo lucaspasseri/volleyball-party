@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Clock3 } from "lucide-react";
+import { ReportNavigation } from "@/components/analytics/report-navigation";
 import { BehavioralDashboard, BehavioralGlossary } from "@/components/analytics/behavioral/dashboard";
 import { BehavioralFiltersForm } from "@/components/analytics/behavioral/filters";
 import { minimumVisitors } from "@/lib/analytics/behavioral/config";
@@ -38,11 +38,11 @@ export default async function BehavioralPage({ searchParams }: { searchParams: P
 
   const { report } = result;
   return <>
-    <nav className={styles.navigation} aria-label="Relatórios do convite">
-      <Link href="/admin/analytics" prefetch={false}>Visão geral</Link>
-      <span aria-current="page">Comportamento</span>
-      <Link href="/admin/analytics/spatial" prefetch={false}>Análise espacial da praia</Link>
-    </nav>
+    <ReportNavigation items={[
+      { href: "/admin/analytics", label: "Visão geral" },
+      { label: "Comportamento" },
+      { href: "/admin/analytics/spatial", label: "Análise espacial da praia" },
+    ]} />
     <div className={shared.intro}>
       <div><h1>Comportamento no convite</h1><p>Engajamento e respostas observados entre navegadores que permitiram métricas.</p></div>
       <span className={shared.zone}><Clock3 size={15} aria-hidden="true" /> Horário de São Paulo</span>

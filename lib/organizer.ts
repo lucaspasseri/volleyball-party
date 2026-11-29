@@ -1,10 +1,12 @@
 import { z } from "zod";
 import { savedRsvpSchema, attendanceOptions } from "./rsvp";
 import { serializeCsv } from "./csv";
+import { speechMessageSchema } from "./speech-message";
 
 export const organizerRowSchema = savedRsvpSchema.extend({
   event_id: z.uuid().optional(),
   guest_profiles: z.object({ full_name: z.string() }),
+  sticker_message: speechMessageSchema.optional(),
 });
 export type OrganizerRow = z.infer<typeof organizerRowSchema>;
 

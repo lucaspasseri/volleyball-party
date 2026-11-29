@@ -16,13 +16,16 @@ begin
     or pesca.write_beach_placement('a','meu-capita','quadras',.3,.5,photo,crop || '{"zoom":15}',true)->>'ok' <> 'false'
     then raise exception 'Invalid publication accepted'; end if;
   if pesca.save_beach_sticker('a','meu-capita','quadras',.3,.5)->>'ok' <> 'false' then raise exception 'Missing photo accepted'; end if;
-  perform pesca.write_beach_placement('a','meu-capita','quadras',.3,.5,photo,crop,true);
-  if pesca.character_beach_scene(null)->0->'character' is distinct from jsonb_build_object('photoId',photo,'aspect',1,'face',crop)
+  perform pesca.write_beach_placement('a','meu-capita','quadras',.3,.5,photo,crop,true,'Vôlei de praia 🏐');
+  if pesca.character_beach_scene_with_messages(null)->0->'character' is distinct from jsonb_build_object('photoId',photo,'aspect',1,'face',crop)
+    or pesca.character_beach_scene_with_messages(null)->0->>'speech_message' is distinct from 'Vôlei de praia 🏐'
     or pesca.read_character_photo(null,photo) is distinct from 'test'::bytea then raise exception 'Publication failed'; end if;
   if pesca.beach_scene(null) <> '[]'::jsonb then raise exception 'Legacy projection leaked character'; end if;
   if pesca.remove_character_photo('b',photo) then raise exception 'Cross-owner removal'; end if;
   perform pesca.save_beach_sticker('a','coco','quadras',.4,.4);
   if pesca.read_character_photo(null,photo) is not null or pesca.character_beach_scene(null)->0 ? 'character' then raise exception 'Conventional replacement failed'; end if;
+  if pesca.character_beach_scene_with_messages(null)->0->>'speech_message' is distinct from 'Vôlei de praia 🏐'
+    then raise exception 'Switching sticker cleared the message'; end if;
   if pesca.store_character_photo('a','stale',1,null) is not null then raise exception 'Stale replacement accepted'; end if;
   replacement := pesca.store_character_photo('a','new',1,photo);
   if replacement is null or pesca.read_character_photo('a',photo) is not null or jsonb_array_length(pesca.character_beach_scene(null)) <> 1

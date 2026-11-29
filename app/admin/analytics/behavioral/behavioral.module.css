@@ -1,27 +1,26 @@
-.navigation, .onPage {
+.onPage {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 13px;
-  margin-bottom: 15px;
+  margin: 18px 0 -8px;
   font-size: .83rem;
   font-weight: 700;
 }
 
-.navigation a, .onPage a {
+.onPage a {
   color: var(--green);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-.navigation [aria-current], .chip {
+.chip {
   border-radius: 6px;
   background: var(--tint);
   color: var(--green);
   padding: 5px 9px;
 }
 
-.onPage { margin: 18px 0 -8px; }
 .filters {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));

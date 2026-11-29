@@ -321,7 +321,39 @@
 
 .note, .warning { margin-top: 9px; font-size: .81rem; color: var(--subtle); }
 .warning { color: #943a24; font-weight: 690; }
-.inlineLink { color: var(--green); font-size: .83rem; font-weight: 710; white-space: nowrap; padding-top: 3px; }
+.inlineLink { color: var(--green); font-size: .83rem; font-weight: 710; white-space: nowrap; }
+.reportNavigation {
+  margin-bottom: 15px;
+  color: var(--green);
+  font-size: .83rem;
+  line-height: 1.35;
+}
+.reportNavigation ul, .reportNavigation li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.reportNavigation ul {
+  flex-wrap: wrap;
+  list-style: none;
+  column-gap: 13px;
+}
+.reportNavigation .reportNavigationSeparated {
+  flex-wrap: nowrap;
+  column-gap: 7px;
+}
+.reportNavigation a {
+  white-space: normal;
+  text-underline-offset: 3px;
+}
+.reportNavigation ul:not(.reportNavigationSeparated) a { text-decoration: underline; }
+.reportNavigation svg { flex-shrink: 0; }
+.reportNavigation [aria-current] {
+  border-radius: 6px;
+  background: var(--tint);
+  padding: 5px 9px;
+  font-weight: 700;
+}
 .placeholder p { margin: 10px 0 0; color: var(--subtle); }
 .placeholder .action { margin-top: 14px; }
 

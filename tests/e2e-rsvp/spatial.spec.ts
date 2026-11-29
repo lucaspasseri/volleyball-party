@@ -52,6 +52,33 @@ test("explores heat, cells, zones, transitions and filters across viewports", as
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(sample);
 
+  const breadcrumbs = page.getByRole("navigation", { name: "Relatórios do convite" });
+  await expect(breadcrumbs.getByRole("link", { name: "Análise do convite" })).toHaveAttribute("href", "/admin/analytics");
+  await expect(breadcrumbs.getByRole("link", { name: "Comportamento no convite" })).toHaveAttribute("href", "/admin/analytics/behavioral");
+  const alignment = () => breadcrumbs.evaluate((nav) => {
+    const center = (element: Element) => {
+      const { top, height } = element.getBoundingClientRect();
+      return top + height / 2;
+    };
+    const centers = Array.from(nav.querySelectorAll("a span, svg, li > span")).map(center);
+    return { difference: Math.max(...centers) - Math.min(...centers), fits: nav.scrollWidth <= nav.clientWidth };
+  });
+  expect((await alignment()).difference).toBeLessThan(1);
+  const heading = await page.getByRole("heading", { name: "Análise espacial da praia" }).boundingBox();
+  const viewport = page.viewportSize()!;
+  await page.screenshot({
+    path: testInfo.outputPath("breadcrumbs.png"),
+    clip: { x: 0, y: 0, width: viewport.width, height: Math.ceil(heading!.y + heading!.height + 60) },
+    style: "nextjs-portal { display: none }",
+  });
+  if (testInfo.project.name === "mobile") {
+    await page.setViewportSize({ ...viewport, width: 320 });
+    const narrow = await alignment();
+    expect(narrow.difference).toBeLessThan(1);
+    expect(narrow.fits).toBe(true);
+    await page.setViewportSize(viewport);
+  }
+
   const map = page.getByRole("region", { name: "Mapa da praia" });
   const scene = map.getByRole("group", { name: "Cenário de Copacabana" });
   const overview = page.getByRole("region", { name: "Visão geral da praia" });

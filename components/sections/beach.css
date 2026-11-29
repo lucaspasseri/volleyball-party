@@ -58,6 +58,21 @@
 }
 .beach-actions {
   padding: 14px 0;
+  flex-wrap: wrap;
+}
+.beach-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.beach-message-edit,
+.speech-composer-tools button {
+  min-height: 32px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .beach-participants,
 .beach-album-button,
@@ -123,6 +138,120 @@
   font-variant-numeric: tabular-nums;
   min-width: 4ch;
   text-align: center;
+}
+.speech-modes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 12px;
+  color: var(--ink);
+  background: #fff8e5;
+  border-bottom: 1px solid #173e5240;
+  font-size: 0.79rem;
+  font-weight: 700;
+}
+.speech-modes > span {
+  margin-inline-end: 6px;
+}
+.speech-modes label {
+  position: relative;
+}
+.speech-modes input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.speech-modes label span {
+  display: grid;
+  place-items: center;
+  min-height: 32px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 20px;
+}
+.speech-modes input:checked + span {
+  background: #f6da85;
+  border-color: #86703b;
+}
+.speech-modes input:hover + span {
+  border-color: #86703b;
+}
+.speech-modes input:focus-visible + span {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.beach-map-frame {
+  position: relative;
+}
+.speech-bubble-layer {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+}
+.speech-bubble {
+  --speech-paper: #fff9e8;
+  --speech-tail: 50%;
+  width: max-content;
+  max-width: min(100%, 13rem);
+  pointer-events: none;
+}
+.speech-bubble-on-map {
+  position: absolute;
+  visibility: hidden;
+  max-width: min(13rem, max(10rem, 49cqw), calc(100cqw - 14px));
+}
+.speech-bubble-note {
+  position: relative;
+  isolation: isolate;
+  padding: 5px 9px;
+  border: 1px solid var(--ink);
+  border-radius: 12px;
+  background: var(--speech-paper);
+  color: var(--ink);
+  box-shadow: 0 2px 0 #173e5260;
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.speech-bubble-note::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: var(--speech-tail);
+  bottom: -5px;
+  width: 9px;
+  height: 9px;
+  transform: translateX(-50%) rotate(45deg);
+  border: solid var(--ink);
+  border-width: 0 1px 1px 0;
+  background: var(--speech-paper);
+  border-radius: 1px;
+}
+.speech-bubble[data-side="below"] .speech-bubble-note::after {
+  top: -5px;
+  bottom: auto;
+  border-width: 1px 0 0 1px;
+}
+.speech-bubble[data-side="right"] .speech-bubble-note::after,
+.speech-bubble[data-side="left"] .speech-bubble-note::after {
+  top: var(--speech-tail);
+  bottom: auto;
+  transform: translateY(-50%) rotate(45deg);
+}
+.speech-bubble[data-side="right"] .speech-bubble-note::after {
+  left: -5px;
+  border-width: 0 0 1px 1px;
+}
+.speech-bubble[data-side="left"] .speech-bubble-note::after {
+  left: auto;
+  right: -5px;
+  border-width: 1px 1px 0 0;
 }
 .beach-camera {
   position: relative;
@@ -289,8 +418,57 @@
   background: #f5eacd;
   border-radius: 12px;
 }
-.beach-editor > div:nth-child(2) {
+.beach-editor-details {
   flex: 1 1 220px;
+}
+.speech-composer {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: flex-start;
+}
+.speech-composer-field {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.speech-composer label {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.speech-composer input {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 4px;
+  padding: 6px 9px;
+  border: 1px solid #173e5260;
+  border-radius: 8px;
+  background: #fffcf3;
+  font-size: 1rem;
+}
+.speech-composer input[aria-invalid="true"] {
+  border-color: #943a24;
+}
+.speech-composer input::placeholder {
+  color: var(--muted);
+}
+.speech-composer-tools {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+}
+.speech-composer-tools small {
+  margin: 0 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+.speech-composer .speech-bubble {
+  align-self: center;
+}
+.speech-composer p {
+  color: #943a24;
+  font-size: 0.83rem;
+  font-weight: 700;
 }
 .beach-editor p,
 .beach-editor small {

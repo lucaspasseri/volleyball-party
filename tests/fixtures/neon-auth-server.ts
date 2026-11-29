@@ -98,7 +98,7 @@ function session(token: string, actor: string) {
   };
 }
 
-async function populateBeach(composition: boolean | "crowded" | "perspective") {
+async function populateBeach(composition: boolean | "crowded" | "perspective" | "speech") {
   const samples = [
     ["Lia", "paredao", "quadras", 0],
     ["Rafa", "foguete", "quadras", 1],
@@ -107,7 +107,7 @@ async function populateBeach(composition: boolean | "crowded" | "perspective") {
     ["Davi", "coco", "cadeiras", 0],
     ["Iara", "salva-vidas", "coolers", 0],
   ] as const;
-  const guests: { name: string; sticker: StickerId; spot: GroundPosition }[] =
+  const guests: { name: string; sticker: StickerId; spot: GroundPosition; speech?: string }[] =
     [];
   if (composition === "perspective") {
     // Master-art coordinates keep comparisons repeatable as zone suggestions evolve.
@@ -136,6 +136,17 @@ async function populateBeach(composition: boolean | "crowded" | "perspective") {
       );
       guests.push({ name: `Convidado ${guests.length + 1}`, sticker, spot });
     }
+  } else if (composition === "speech") {
+    const cast: [string, StickerId, number, number, string?][] = [
+      ["Lia", "crawl", 75, 154, "A próxima é nossa! 🏐"],
+      ["Rafa", "tchibum", 246, 244, "Bora pro vôlei depois do mergulho?"],
+      ["Davi", "calcadao", 1460, 992, "Já reservei meu cantinho na areia. Tragam canga, protetor e muita água! ☀️"],
+      ["Iara", "salva-vidas", 870, 560],
+    ];
+    for (const [name, sticker, x, y, speech] of cast) {
+      const point = artPoint(x, y);
+      guests.push({ name, sticker, spot: { ...point, zone_id: zoneAt(point) }, speech });
+    }
   } else {
     for (const [name, sticker, zone, index] of samples) {
       guests.push({
@@ -145,7 +156,7 @@ async function populateBeach(composition: boolean | "crowded" | "perspective") {
       });
     }
   }
-  for (const { name, sticker, spot } of guests) {
+  for (const { name, sticker, spot, speech } of guests) {
     const { x, y, zone_id } = placementAt(spot, sticker);
     const actor = `sample-${name}`;
     await db.query("select pesca.save_rsvp($1,$2::jsonb,'')", [
@@ -160,13 +171,12 @@ async function populateBeach(composition: boolean | "crowded" | "perspective") {
         avatar_visibility_consent: false,
       },
     ]);
-    await db.query("select pesca.save_beach_sticker($1,$2,$3,$4,$5)", [
-      actor,
-      sticker,
-      zone_id,
-      x,
-      y,
-    ]);
+    await db.query(
+      speech
+        ? "select pesca.write_beach_placement($1,$2,$3,$4,$5,null,null,false,$6)"
+        : "select pesca.save_beach_sticker($1,$2,$3,$4,$5)",
+      speech ? [actor, sticker, zone_id, x, y, speech] : [actor, sticker, zone_id, x, y],
+    );
   }
 }
 

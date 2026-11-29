@@ -11,6 +11,7 @@ import {
   nearbyAnchor,
   placementAt,
   placementSchema,
+  sceneRowsSchema,
   playable,
   scenePoint,
   suggestSpot,
@@ -25,6 +26,22 @@ import {
   stickers,
   stickerSrc,
 } from "../lib/stickers";
+
+test("optional sticker messages normalize accents, count Unicode and allow plain text", () => {
+  const placement = placementAt({ ...zones.quadras.anchors[0], zone_id: "quadras" }, "coco");
+  const parse = (speech_message: unknown) => placementSchema.parse({ ...placement, speech_message }).speech_message;
+  assert.equal(placementSchema.parse(placement).speech_message, undefined);
+  assert.equal(parse("   "), null);
+  assert.equal(parse(null), null);
+  assert.equal(parse("  Ac\u0327a\u0303o 🏐  "), "Ação 🏐");
+  assert.equal(parse("🏐".repeat(80)), "🏐".repeat(80));
+  assert.equal(parse("<b>Vôlei!</b>"), "<b>Vôlei!</b>");
+  for (const invalid of ["🏐".repeat(81), "oi\u0000", "\n", "olá\u2028praia", "\ud800", 123]) {
+    assert.equal(placementSchema.safeParse({ ...placement, speech_message: invalid }).success, false);
+  }
+  const oldRow = { ...placement, id: "1b06b212-05b9-4e18-98e4-e512f2978d1e", name: "Lia", mine: false, shared: true };
+  assert.deepEqual(sceneRowsSchema.parse([oldRow]), [oldRow]);
+});
 
 test("the saved center restores the same feet after panning, zooming and resizing", () => {
   for (const id of zoneIds) {

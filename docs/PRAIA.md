@@ -25,14 +25,22 @@ Cada figura tem um apoio próprio na cena. Pés, quadril, rodas, linha da água 
 
 Uma camada transparente recompõe partes das redes, gazebo, coolers, bancos, cadeiras e pedestres à frente de convidados mais distantes. O arraste e a seleção continuam acessíveis sobre esses recortes. O relatório reúne a leitura da câmera, as decisões para cada uma das 78 figurinhas, as capturas comparativas e as instruções para novas artes. [Perspectiva, auditoria e configuração](art/perspectiva.md)
 
+## Balões de fala
+
+Ao escolher a figurinha ou usar **Editar mensagem**, o convidado pode escrever uma frase e conferir a prévia. O limite é de 80 caracteres Unicode após normalização dos acentos. Emojis compostos podem contar como mais de um caractere. **Remover mensagem** limpa o campo e **Guardar lugar** confirma a alteração.
+
+O modo **Interativo** abre um balão ao passar o cursor, focar com o teclado ou tocar na figurinha. **Todas** exibe as mensagens das figurinhas na área visível do mapa, e **Oculto** esconde os balões. A posição dos balões acompanha o zoom, o deslocamento do mapa e o arraste da figurinha. Em cenas muito densas, alguns balões ainda podem se sobrepor no modo **Todas**.
+
+[Praia no desktop](screenshots/speech-bubbles/beach-desktop.webp) · [Praia no celular](screenshots/speech-bubbles/beach-mobile.webp) · [Prévia no celular](screenshots/speech-bubbles/composer-mobile.webp)
+
 ## Persistência e privacidade
 
 O comando de migração do ambiente instala o schema inicial e as atualizações do catálogo em ordem. Aplique as migrações pendentes antes de publicar a nova versão. Com o banco local migrado, o mapa e o álbum podem ser explorados sem configurar o Neon Auth. A gravação exige uma sessão do Neon Auth e uma presença confirmada. [Migrações e publicação](operations.md#migrations-and-deployment)
 
 - A tabela `sticker_placements` mantém uma linha por convidado e cena. Constraints validam o catálogo, a área e os limites da posição. O ID público da figurinha é independente do ID da conta.
-- A Server Action verifica a sessão e passa o ID do convidado à função `save_beach_sticker`. A função verifica e bloqueia a linha de RSVP durante a gravação e faz upsert. Somente quem respondeu `going` e está visível para a moderação pode salvar. O limite é de 20 chamadas por minuto por convidado elegível.
-- O login do app pode executar somente as funções concedidas. A leitura direta das tabelas fica restrita à administração do banco. A função `character_beach_scene` combina a posição e o primeiro nome com os dados de composição e visibilidade necessários para desenhar a cena.
-- O consentimento de primeiro nome controla a visibilidade pública. Com a resposta privada, somente o próprio convidado vê sua figurinha no mapa. A interface informa o alcance antes da gravação.
+- A Server Action verifica a sessão e passa o ID do convidado à função `write_beach_placement`. A função verifica e bloqueia a linha de RSVP durante a gravação e faz upsert. Somente quem respondeu `going` e está visível para a moderação pode salvar. O limite é de 20 chamadas por minuto por convidado elegível.
+- A migração `021_sticker_speech_messages.sql` adiciona a coluna opcional `speech_message` à posição. A leitura da cena mantém as regras de acesso existentes e a gravação valida a mensagem no servidor e no banco. O navegador exibe a frase como texto simples. As métricas não recebem o conteúdo da mensagem.
+- O consentimento de primeiro nome controla a visibilidade da figurinha e da mensagem. Com a resposta privada, somente o próprio convidado vê as duas no mapa. Na lista do organizador, é possível remover a mensagem pública de uma figurinha sem remover seu lugar.
 - Uma alteração para `maybe` ou `not_going`, a retirada de consentimento ou a moderação no painel do organizador afeta a próxima leitura. A posição permanece guardada para uma futura confirmação. Os visitantes atualizam a página para ver mudanças de outras pessoas.
 
 ## Verificação
@@ -40,6 +48,8 @@ O comando de migração do ambiente instala o schema inicial e as atualizações
 As demonstrações do convite usam convidados fictícios no PostgreSQL descartável. A comparação de perspectiva documenta como a mesma composição aparece em duas larguras de tela. [Ver a praia no README](../README.md#invitation-and-guest-experience) · [Comparação de perspectiva](art/perspectiva.md#comparação-visual)
 
 `npm test` cobre conversão de coordenadas, limites, catálogo e atalhos de área. `npm run test:e2e` verifica a página existente. `npm run test:e2e:rsvp` exercita OAuth simulado, Server Actions, seleção, arraste com zoom, toque, teclado, falha e repetição da gravação, recarga e visibilidade em uma sessão separada. O teste de banco usa PostgreSQL e os grants, funções e políticas reais da aplicação.
+
+`npm run test:e2e:rsvp -- speech-bubbles.spec.ts` verifica os modos de exibição, a edição e a moderação de mensagens. O teste usa convidados fictícios e gera capturas no desktop e no celular.
 
 Para reproduzir os testes SQL, use `npm run test:db` com PostgreSQL instalado. O comando inicializa um banco descartável no computador e testa o schema e os privilégios reais.
 

@@ -53,7 +53,7 @@ async function rowsWithoutEventId() {
   for (const table of tables) {
     snapshots.push(await value(owner, `
       select coalesce(jsonb_agg(row order by row::text), '[]'::jsonb) as value
-      from (select to_jsonb(t) - 'event_id' as row from pesca.${table} t) source
+      from (select to_jsonb(t) - 'event_id' - 'speech_message' as row from pesca.${table} t) source
     `));
   }
   return snapshots;
@@ -84,6 +84,7 @@ try {
   const first = await active();
   assert.equal(first.location_name, "Praia de Copacabana");
   assert.equal(first.meeting_point, null);
+  assert.equal(await value(owner, "select bool_and(speech_message is null) as value from pesca.sticker_placements"), true);
   assert.deepEqual(await rowsWithoutEventId(), before);
   for (const table of tables.slice(0, 7)) {
     assert.equal(await value(owner, `select bool_and(event_id = $1) as value from pesca.${table}`, [first.id]), true);

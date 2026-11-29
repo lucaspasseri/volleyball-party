@@ -103,7 +103,10 @@ function OrganizerList({ rows }: { rows: OrganizerRow[] }) {
                   </td>
                   <td>{row.contribution || "—"}</td>
                   <td>{row.companions_count}</td>
-                  <td>{row.message || "—"}</td>
+                  <td>
+                    {row.message || "—"}
+                    {row.sticker_message && <p><strong>Figurinha</strong> · {row.sticker_message}</p>}
+                  </td>
                   <td>
                     {row.public_visibility_consent
                       ? row.avatar_visibility_consent
@@ -112,7 +115,7 @@ function OrganizerList({ rows }: { rows: OrganizerRow[] }) {
                       : "Privado"}
                   </td>
                   <td>
-                    {row.event_id && <ModerateButton eventId={row.event_id} id={row.id} hidden={row.hidden} />}
+                    {row.event_id && <ModerateButton eventId={row.event_id} id={row.id} hidden={row.hidden} stickerMessage={row.sticker_message} />}
                   </td>
                 </tr>
               ))}

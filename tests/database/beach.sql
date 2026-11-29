@@ -58,5 +58,52 @@ do $$ declare status text; begin
   update pesca.rsvps set public_visibility_consent=false;
   if pesca.beach_scene(nullif(current_setting('pesca.test_subject'), '')) <> '[]'::jsonb then raise exception 'Consent withdrawal failure'; end if;
 end $$;
+update pesca.rsvps set public_visibility_consent=true where guest_id='guest-a';
+insert into pesca.organizers values ('message-organizer');
+select set_config('pesca.test_rsvp', (select id::text from pesca.rsvps where guest_id='guest-a'), true);
+set local role pesca_runtime;
+do $$
+declare
+  target uuid := current_setting('pesca.test_rsvp')::uuid;
+  first_message text := repeat('🏐', 80);
+  edited_message text := 'Ação na praia! 🏐';
+begin
+  if pesca.character_beach_scene_with_messages(null)->0 ? 'speech_message' then raise exception 'Legacy sticker has a message'; end if;
+  if pesca.write_beach_placement(null,'gaivota','cadeiras',.87,.75,null,null,false,first_message)->>'code' <> 'ineligible'
+    then raise exception 'Anonymous message save allowed'; end if;
+  if pesca.write_beach_placement('guest-a','gaivota','cadeiras',.87,.75,null,null,false,first_message)->>'ok' <> 'true'
+    then raise exception 'Valid message rejected'; end if;
+  if pesca.character_beach_scene_with_messages(null)->0->>'speech_message' is distinct from first_message
+    or pesca.character_beach_scene(null)->0 ? 'speech_message'
+    then raise exception 'Message missing or legacy projection changed'; end if;
+  if pesca.write_beach_placement('guest-a','gaivota','cadeiras',.87,.75,null,null,false,first_message || '🏐')->>'code' <> 'invalid_message'
+    or pesca.write_beach_placement('guest-a','gaivota','cadeiras',.87,.75,null,null,false,E'two\nlines')->>'code' <> 'invalid_message'
+    or pesca.character_beach_scene_with_messages(null)->0->>'speech_message' is distinct from first_message
+    then raise exception 'Invalid message changed the placement'; end if;
+  if pesca.write_beach_placement('guest-a','gaivota','cadeiras',.87,.75,null,null,false,'  ' || edited_message || '  ')->>'ok' <> 'true'
+    or pesca.save_beach_sticker('guest-a','gaivota','cadeiras',.86,.75)->>'ok' <> 'true'
+    then raise exception 'Message edit or legacy write rejected'; end if;
+  if pesca.character_beach_scene_with_messages(null)->0->>'speech_message' is distinct from edited_message
+    then raise exception 'Edit or legacy write failed'; end if;
+  if pesca.write_beach_placement('guest-b','surfista','gazebo',.7,.4,null,null,false,'Mensagem privada')->>'ok' <> 'true'
+    then raise exception 'Private message rejected'; end if;
+  if not (pesca.character_beach_scene_with_messages('guest-b') @> '[{"name":"Elisa","speech_message":"Mensagem privada"}]'::jsonb)
+    or jsonb_array_length(pesca.character_beach_scene_with_messages(null)) <> 1
+    or pesca.organizer_rows('message-organizer') @> '[{"sticker_message":"Mensagem privada"}]'::jsonb
+    or pesca.character_beach_scene_with_messages(null)->0->>'speech_message' is distinct from edited_message
+    then raise exception 'Message ownership or privacy failed'; end if;
+  if pesca.remove_sticker_message('guest-b',target,edited_message)->>'code' <> 'forbidden'
+    or pesca.remove_sticker_message('message-organizer',target,first_message)->>'ok' <> 'false'
+    or pesca.remove_sticker_message('message-organizer',target,edited_message)->>'ok' <> 'true'
+    then raise exception 'Message moderation authorization or update failed'; end if;
+  if pesca.character_beach_scene_with_messages(null)->0 ? 'speech_message'
+    or pesca.character_beach_scene_with_messages(null)->0->>'sticker_id' <> 'gaivota'
+    then raise exception 'Message moderation failed'; end if;
+  if pesca.write_beach_placement('guest-b','surfista','gazebo',.7,.4,null,null,false,'   ')->>'ok' <> 'true'
+    then raise exception 'Empty message rejected'; end if;
+  if exists (select from jsonb_array_elements(pesca.character_beach_scene_with_messages('guest-b')) item
+    where item->>'name' = 'Elisa' and item ? 'speech_message')
+    then raise exception 'Empty message was not cleared'; end if;
+end $$;
 rollback;
 \echo 'Beach database assertions passed.'

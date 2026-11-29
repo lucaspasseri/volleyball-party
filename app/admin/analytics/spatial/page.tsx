@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowLeft, Clock3 } from "lucide-react";
+import { Clock3 } from "lucide-react";
+import { ReportNavigation } from "@/components/analytics/report-navigation";
 import { SpatialDashboard } from "@/components/analytics/spatial/dashboard";
 import { SpatialFiltersForm } from "@/components/analytics/spatial/filters";
 import type { ReportSearchParams } from "@/lib/analytics/reporting/filters";
@@ -44,11 +44,10 @@ export default async function SpatialPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <Link className={styles.inlineLink} href="/admin/analytics" prefetch={false}>
-        <ArrowLeft aria-hidden="true" size={15} /> Análise do convite
-      </Link>
-      <span aria-hidden="true"> · </span>
-      <Link className={styles.inlineLink} href="/admin/analytics/behavioral" prefetch={false}>Comportamento no convite</Link>
+      <ReportNavigation separated items={[
+        { href: "/admin/analytics", label: "Análise do convite", back: true },
+        { href: "/admin/analytics/behavioral", label: "Comportamento no convite" },
+      ]} />
       <div className={styles.intro}>
         <div>
           <h1>Análise espacial da praia</h1>

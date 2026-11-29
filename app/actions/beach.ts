@@ -8,6 +8,7 @@ import { analyticsPlacementId } from "@/lib/analytics/sticker-server";
 import { stickerCoordinates, stickerProperties } from "@/lib/analytics/stickers";
 import { getGuest } from "@/lib/auth/server";
 import { queryEventValue, StaleEventError } from "@/lib/db";
+import { speechMessageError } from "@/lib/speech-message";
 import { z } from "zod";
 
 const analyticsResult = z.object({
@@ -37,7 +38,9 @@ export async function saveBeachSticker(eventId: string, input: unknown, consent 
   if (!parsed.success)
     return {
       ok: false,
-      message: "Escolha uma figurinha e um ponto dentro da praia.",
+      message: parsed.error.issues.some((issue) => issue.path[0] === "speech_message")
+        ? speechMessageError
+        : "Escolha uma figurinha e um ponto dentro da praia.",
     };
   try {
     const guest = await getGuest();
@@ -47,11 +50,12 @@ export async function saveBeachSticker(eventId: string, input: unknown, consent 
     if (p.character && consent !== true)
       return { ok: false, message: "Confirme o uso da sua foto no cenário." };
     const params = [guest.id, p.sticker_id, p.zone_id, p.x, p.y];
+    const character = [p.character?.photoId ?? null, p.character?.face ?? null, consent];
     const response = await queryEventValue(eventId,
-      p.character
-        ? "select pesca.write_beach_placement($1,$2,$3,$4,$5,$6,$7,$8) as value"
-        : "select pesca.save_beach_sticker($1,$2,$3,$4,$5) as value",
-      p.character ? [...params, p.character.photoId, p.character.face, consent] : params,
+      p.speech_message !== undefined
+        ? "select pesca.write_beach_placement($1,$2,$3,$4,$5,$6,$7,$8,$9) as value"
+        : "select pesca.write_beach_placement($1,$2,$3,$4,$5,$6,$7,$8) as value",
+      p.speech_message !== undefined ? [...params, ...character, p.speech_message] : [...params, ...character],
       true,
     );
     const data = z.object({ ok: z.boolean(), code: z.string().optional() }).parse(response);
@@ -61,7 +65,9 @@ export async function saveBeachSticker(eventId: string, input: unknown, consent 
         message:
           data?.code === "rate_limited"
             ? "Espere um minuto antes de salvar de novo."
-            : "Confira sua confirmação de presença antes de salvar.",
+            : data?.code === "invalid_message"
+              ? speechMessageError
+              : "Confira sua confirmação de presença antes de salvar.",
       };
     revalidatePath("/");
     const measurement = await placementMeasurement(response, p);

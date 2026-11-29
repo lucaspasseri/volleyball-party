@@ -3,9 +3,9 @@
 import {
   animate,
   motion,
-  useMotionValue,
   useReducedMotion,
   useTransform,
+  type MotionValue,
 } from "motion/react";
 import {
   useEffect,
@@ -39,18 +39,31 @@ import {
   sceneSticker,
   type SceneStickerId as StickerId,
 } from "@/lib/characters";
-import { beachArt } from "@/lib/beach-art";
+import { beachArt, beachAspect } from "@/lib/beach-art";
 import { StickerArt } from "./sticker-art";
 
 const percent = (fraction: number) => fraction * 100 + "%";
+function spriteBounds(id: StickerId) {
+  return isCharacter(id)
+    ? template(id).bounds
+    : ((bounds as Partial<Record<StickerId, number[]>>)[id] ?? [0, 0, 256, 256]);
+}
+
+export function stickerSilhouette(point: Point, id: StickerId) {
+  const [left, top, right, bottom] = spriteBounds(id);
+  const { anchor } = stickerProfile(id);
+  const width = stickerWidth(point, id);
+  return {
+    x: point.x + ((left + right) / 512 - anchor.x) * width,
+    top: point.y + (top / 256 - anchor.y) * width * beachAspect,
+    bottom: point.y + (bottom / 256 - anchor.y) * width * beachAspect,
+  };
+}
+
 function profileStyle(id: StickerId): CSSProperties {
   const { anchor, shadowWidth, shadowHeight, shadowOpacity } =
     stickerProfile(id);
-  const [left, top, right, bottom] = isCharacter(id)
-    ? template(id).bounds
-    : ((bounds as Partial<Record<StickerId, number[]>>)[id] ?? [
-        0, 0, 256, 256,
-      ]);
+  const [left, top, right, bottom] = spriteBounds(id);
   return {
     "--hit-x": percent((left + right) / 512),
     "--hit-y": percent((top + bottom) / 512),
@@ -89,15 +102,15 @@ export function stickerStyle(point: Point, id: StickerId): CSSProperties {
 
 type Props = {
   draft: Placement;
+  x: MotionValue<number>;
+  y: MotionValue<number>;
   stage: RefObject<HTMLDivElement | null>;
   others: Point[];
   pending: boolean;
   onMove: (point: GroundPosition) => void;
 };
-export function DraftSticker({ draft, stage, others, pending, onMove }: Props) {
+export function DraftSticker({ draft, x, y, stage, others, pending, onMove }: Props) {
   const ground = feet(draft);
-  const x = useMotionValue(ground.x);
-  const y = useMotionValue(ground.y);
   const left = useTransform(x, (n) => n * 100 + "%");
   const top = useTransform(y, (n) => n * 100 + "%");
   const reduced = useReducedMotion();

@@ -15,7 +15,7 @@ export async function getBeachView(eventId: string) {
     try {
       const guest = await getGuest();
       const [scene, asset] = await Promise.all([
-        queryEventValue(eventId, "select pesca.character_beach_scene($1) as value", [
+        queryEventValue(eventId, "select pesca.character_beach_scene_with_messages($1) as value", [
           guest?.id ?? null,
         ]),
         guest
