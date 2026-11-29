@@ -1,3 +1,4 @@
+import { stickerIds } from "../../lib/stickers";
 import { tributeIds } from "../../lib/tribute-stickers";
 import { test, expect } from "@playwright/test";
 
@@ -249,7 +250,7 @@ test("visitors can open every available sticker in the regular album", async ({ 
   const album = page.getByRole("dialog");
   await album.getByRole("button", { name: "Todos", exact: true }).click();
   const images = album.locator(".album-grid img");
-  await expect(images).toHaveCount(78);
+  await expect(images).toHaveCount(stickerIds.length);
   const urls = await images.evaluateAll(async (elements) => Promise.all(elements.map(async (el) => {
     const img = el as HTMLImageElement;
     img.loading = "eager";

@@ -152,7 +152,7 @@ test("original collections retain every public image and ID", () => {
     pop.groups.map(({ name }) => name),
     ["Anime", "Esportes", "Música", "Cinema e games"],
   );
-  const grouped = stickerCollections.flatMap(({ groups }) =>
+  const grouped = [beach, pop].flatMap(({ groups }) =>
     groups.flatMap(({ ids }) => ids),
   );
   const originalIds = grouped.sort();
@@ -213,10 +213,11 @@ test("all previous IDs and centers remain readable and invalid payloads are reje
     assert.ok(!placementSchema.safeParse({ ...valid, ...invalid }).success);
 });
 
-test("the full album has 78 unique IDs across seven populated collections", () => {
-  assert.equal(stickerIds.length, 78);
-  assert.deepEqual(stickerCollections.map(({ ids }) => ids.length), [30, 26, 6, 6, 3, 3, 4]);
+test("the full album has 108 unique IDs across eight populated collections", () => {
+  assert.equal(stickerIds.length, 108);
+  assert.deepEqual(stickerCollections.map(({ ids }) => ids.length), [30, 26, 30, 6, 6, 3, 3, 4]);
   assert.deepEqual(stickerCollections.flatMap(({ ids }) => ids).sort(), [...stickerIds].sort());
+  assert.deepEqual(stickerCollections[2].groups.map(({ ids }) => ids.length), [4, 6, 7, 7, 6]);
   for (const id of tributeIds) {
     assert.equal(stickerSrc(id), `/beach/stickers/${id}.webp`);
     assert.ok(tributes[id].description.length > 15);
@@ -243,7 +244,7 @@ test("the reference manifest matches the SQL allowlist and published WebP artwor
   const sql = readFileSync("db/004_tribute_stickers.sql", "utf8");
   assert.deepEqual(
     Array.from(sql.matchAll(/'([^']+)'/g), ([, id]) => id).sort(),
-    [...stickerIds].sort(),
+    stickerCollections.filter(({ id }) => id !== "gente-da-praia").flatMap(({ ids }) => ids).sort(),
   );
   assert.deepEqual(
     readdirSync("public/beach/stickers").filter((file) => file.endsWith(".webp")).sort(),
@@ -260,6 +261,25 @@ test("the reference manifest matches the SQL allowlist and published WebP artwor
       ["webp", 256, 256, true],
     );
     assert.equal((await sharp(entry.asset).stats()).isOpaque, false);
+  }
+});
+
+test("beach guest artwork, placement and analytics agree with the catalog", async () => {
+  const { ids } = stickerCollections.find(({ id }) => id === "gente-da-praia")!;
+  const [allowlist, analytics] = readFileSync("db/022_beach_guest_stickers.sql", "utf8")
+    .split("create or replace function");
+  const quoted = (sql: string) => Array.from(sql.matchAll(/'([^']+)'/g), ([, id]) => id).sort();
+  assert.deepEqual(quoted(allowlist), [...stickerIds].sort());
+  const analyticsIds = analytics.match(/when sticker in \(\s+('mae-com-bebe'[\s\S]+?)\s+\) then 'gente-da-praia'/);
+  assert.ok(analyticsIds);
+  assert.deepEqual(quoted(analyticsIds[1]), [...ids].sort());
+
+  for (const id of ids) {
+    const asset = await sharp(`public${stickerSrc(id)}`).metadata();
+    assert.deepEqual([asset.format, asset.width, asset.height, asset.hasAlpha], ["webp", 256, 256, true]);
+    const { speaker, anchor } = stickerProfile(id);
+    assert.ok(speaker, id);
+    assert.ok(speaker.x > 0 && speaker.x < 1 && speaker.y > 0 && speaker.y < anchor.y, id);
   }
 });
 

@@ -45,6 +45,7 @@ const poses = {
   diving: { width: 1.03, elevation: 0.1, shadow: [0.58, 0.08, 0.18] },
   seated: { width: 0.62, elevation: 0, shadow: [0.72, 0.12, 0.27] },
   chair: { width: 0.73, elevation: 0, shadow: [0.73, 0.11, 0.27] },
+  lying: { width: 1.06, elevation: 0, shadow: [0.76, 0.12, 0.2] },
   swimming: { width: 0.78, elevation: 0, shadow: [0, 0, 0] },
   gliding: { width: 0.75, elevation: 0, shadow: [0, 0, 0] },
 } as const;
@@ -55,6 +56,7 @@ type Profile = {
   y: number;
   size?: number;
   paintedShadow?: boolean;
+  speaker?: Point;
 };
 function at(
   pose: Pose,
@@ -65,6 +67,22 @@ function at(
 ): Profile {
   return { pose, x, y, size, paintedShadow };
 }
+// New compositions measure the ground and speaker directly on the 256 px art.
+function withSpeaker(
+  pose: Pose,
+  [groundX, groundY]: [number, number],
+  [headX, headY]: [number, number],
+  size?: number,
+): Profile {
+  return {
+    pose,
+    x: groundX / 256,
+    y: groundY / 256,
+    size,
+    speaker: { x: headX / 256, y: headY / 256 },
+  };
+}
+
 // Coordinates are measured within the transparent export, including props.
 // Size is relative to a standing adult at the same ground point.
 const profiles: Partial<Record<StickerId, Profile>> = {
@@ -146,18 +164,49 @@ const profiles: Partial<Record<StickerId, Profile>> = {
   tails: at("running", 0.49, 0.91, 0.49, true),
   ryu: at("standing", 0.52, 0.94),
   chunli: at("standing", 0.5, 0.91, 0.89, true),
+  "mae-com-bebe": withSpeaker("standing", [114, 243], [128, 26], 0.94),
+  "pai-e-filha": withSpeaker("running", [110, 242], [101, 15], 1.06),
+  "colo-de-gato": withSpeaker("standing", [122, 242], [123, 14], 0.99),
+  "passeio-com-cachorro": withSpeaker("running", [70, 230], [77, 29], 1.04),
+  "canga-florida": withSpeaker("standing", [127, 243], [123, 15], 0.96),
+  "canga-vestido-e-coco": withSpeaker("standing", [122, 243], [123, 15], 1.05),
+  "canga-na-caminhada": withSpeaker("running", [122, 243], [120, 15], 0.93),
+  "canga-geometrica-na-cadeira": withSpeaker("chair", [137, 239], [128, 16], 0.69),
+  "danca-de-canga": withSpeaker("running", [63, 242], [99, 32], 0.9),
+  "canga-ao-vento": withSpeaker("standing", [46, 209], [50, 48], 1.26),
+  "leitura-na-toalha": withSpeaker("lying", [124, 171], [69, 85], 1.15),
+  "oculos-na-espreguicadeira": withSpeaker("chair", [91, 206], [61, 45], 1.02),
+  "risada-na-praia": withSpeaker("standing", [136, 240], [124, 19], 0.98),
+  "conversa-animada": withSpeaker("standing", [142, 243], [123, 16], 0.96),
+  "violao-na-areia": withSpeaker("seated", [108, 232], [112, 24], 0.64),
+  "foto-na-praia": withSpeaker("standing", [126, 238], [117, 15], 0.93),
+  "cochilo-na-toalha": withSpeaker("lying", [129, 172], [205, 84], 1.08),
+  "defesa-em-mergulho": withSpeaker("diving", [131, 159], [81, 98], 1.18),
+  "pronto-para-receber": withSpeaker("standing", [128, 240], [149, 22], 0.76),
+  "chute-de-futevolei": withSpeaker("standing", [108, 243], [106, 48], 1.11),
+  "yoga-da-arvore": withSpeaker("standing", [114, 243], [115, 15], 0.99),
+  "pulo-de-alegria": withSpeaker("jumping", [123, 231], [119, 36], 0.92),
+  "alongamento-na-areia": withSpeaker("seated", [82, 185], [138, 56], 0.9),
+  "ponto-de-joelhos": withSpeaker("seated", [137, 241], [117, 17], 0.68),
+  "grandao-do-cooler": withSpeaker("running", [130, 240], [131, 18], 1.1),
+  "aceno-prateado": withSpeaker("standing", [120, 242], [119, 15], 0.91),
+  "brinde-sobre-rodas": withSpeaker("chair", [129, 239], [104, 15], 0.79),
+  "afro-e-volei": withSpeaker("standing", [120, 243], [124, 15], 1.03),
+  "protetor-no-ombro": withSpeaker("standing", [130, 242], [125, 16], 1.09),
+  "bolsa-de-praia": withSpeaker("running", [118, 239], [121, 15], 0.83),
 };
 
 const defaultProfile = at("standing", 0.5, 0.95);
 export function stickerProfile(id: SceneStickerId) {
   const body = isCharacter(id) ? template(id) : null;
   const reference = isCharacter(id) ? template(id).reference : id;
-  const { pose, x, y, size, paintedShadow } =
+  const { pose, x, y, size, paintedShadow, speaker } =
     profiles[reference] ?? defaultProfile;
   const { width, elevation, shadow } = poses[pose];
   return {
     pose,
     anchor: { x: body?.ground.x ?? x, y: (body?.ground.y ?? y) + elevation },
+    speaker,
     size: size ?? width,
     shadowWidth: shadow[0],
     shadowHeight: shadow[1],

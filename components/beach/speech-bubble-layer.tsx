@@ -5,7 +5,7 @@ import { AnimatePresence, type MotionValue } from "motion/react";
 import type { Point } from "@/lib/beach";
 import type { SceneStickerId } from "@/lib/characters";
 import { SpeechBubble } from "./speech-bubble";
-import { stickerSilhouette } from "./scene-sticker";
+import { stickerSpeechAnchor } from "./scene-sticker";
 
 export type Bubble = {
   id: string;
@@ -30,7 +30,7 @@ function overlap(box: Box, placed: Box, gap = 5) {
 }
 
 function placeBubble(
-  anchor: { x: number; top: number; bottom: number },
+  anchor: ReturnType<typeof stickerSpeechAnchor>,
   width: number,
   height: number,
   view: { width: number; height: number },
@@ -39,11 +39,15 @@ function placeBubble(
   const vertical = (side: Side, top: number) => [0, -0.32, 0.32].map((shift) => ({
     side, top, left: anchor.x - width / 2 + width * shift,
   }));
+  const beside = (side: "left" | "right", left: number) =>
+    (anchor.hasSpeaker ? [0, -0.4, 0.4, -0.75, 0.75] : [0]).map((shift) => ({
+      side, left, top: anchor.top - height / 2 + height * shift,
+    }));
   const positions = [
     ...vertical("above", anchor.top - height - tailGap),
     ...vertical("below", anchor.bottom + tailGap),
-    { side: "right" as const, left: anchor.x + tailGap, top: anchor.top - height / 2 },
-    { side: "left" as const, left: anchor.x - width - tailGap, top: anchor.top - height / 2 },
+    ...beside("right", anchor.x + tailGap),
+    ...beside("left", anchor.x - width - tailGap),
   ];
   let best: { box: Box; side: Side; collision: number; score: number } | undefined;
   for (const position of positions) {
@@ -57,7 +61,11 @@ function placeBubble(
     const separated = position.side === "above" || position.side === "below";
     const shift = separated ? box.top - position.top : box.left - position.left;
     const collision = occupied.reduce((sum, other) => sum + overlap(box, other), 0);
-    const score = collision + 8 * Math.abs(shift);
+    // A tail below a full composition can be far from its speaker.
+    const distanceToSpeaker = anchor.hasSpeaker && position.side === "below"
+      ? anchor.bottom - anchor.top
+      : 0;
+    const score = collision + 8 * Math.abs(shift) + 2 * distanceToSpeaker;
     const candidate = { box, side: position.side, collision, score };
     if (!score) return candidate;
     if (!best || score < best.score) best = candidate;
@@ -93,11 +101,12 @@ export function SpeechBubbleLayer({ bubbles, viewport, stage, draftX, draftY }: 
         const note = notes.get(bubble.id);
         if (!note) return [];
         const ground = bubble.id === "draft" ? { x: draftX.get(), y: draftY.get() } : bubble.ground;
-        const silhouette = stickerSilhouette(ground, bubble.sticker);
+        const speaker = stickerSpeechAnchor(ground, bubble.sticker);
         const anchor = {
-          x: silhouette.x * width - left,
-          top: silhouette.top * height - top,
-          bottom: silhouette.bottom * height - top,
+          x: speaker.x * width - left,
+          top: speaker.top * height - top,
+          bottom: speaker.bottom * height - top,
+          hasSpeaker: speaker.hasSpeaker,
         };
         const visible = anchor.x >= 0 && anchor.x <= view.width && anchor.bottom >= 0 && anchor.top <= view.height;
         note.style.visibility = visible ? "visible" : "hidden";
@@ -109,13 +118,15 @@ export function SpeechBubbleLayer({ bubbles, viewport, stage, draftX, draftY }: 
       const arrange = (ordered: typeof cards) => {
         const occupied: Box[] = [];
         let collisions = 0;
+        let score = 0;
         const placed = ordered.map(({ anchor, note, width, height }) => {
           const position = placeBubble(anchor, width, height, view, occupied);
           occupied.push(position.box);
           collisions += position.collision;
+          score += position.score;
           return { anchor, note, ...position };
         });
-        return { placed, collisions };
+        return { placed, collisions, score };
       };
       let arrangement = arrange(cards.sort((a, b) => draftFirst(a, b) || a.anchor.top - b.anchor.top));
       if (arrangement.collisions) {
@@ -133,6 +144,13 @@ export function SpeechBubbleLayer({ bubbles, viewport, stage, draftX, draftY }: 
           const priority = (card: typeof cards[number]) => overlapping.has(card.note) ? card.height * card.width : 0;
           const longestFirst = arrange(cards.sort((a, b) => draftFirst(a, b) || priority(b) - priority(a)));
           if (longestFirst.collisions < arrangement.collisions) arrangement = longestFirst;
+        }
+      }
+      if (arrangement.placed.some(({ anchor, side }) => anchor.hasSpeaker && side === "below")) {
+        // On a narrow screen, later speakers may need first choice to keep tails near their heads.
+        const bottomFirst = arrange(cards.sort((a, b) => draftFirst(a, b) || b.anchor.top - a.anchor.top));
+        if (bottomFirst.collisions <= arrangement.collisions && bottomFirst.score < arrangement.score) {
+          arrangement = bottomFirst;
         }
       }
       for (const [index, { anchor, note, box, side }] of arrangement.placed.entries()) {

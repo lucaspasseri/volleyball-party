@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { stickerCollections } from "../../lib/stickers";
-import { tributes } from "../../lib/tribute-stickers";
+import { stickerCollections, stickerIds } from "../../lib/stickers";
+import { tributeCollections, tributes } from "../../lib/tribute-stickers";
 
 const mock = "http://127.0.0.1:54326";
 test("guest browses the tribute collections, places a sticker and restores it", async ({
@@ -15,8 +15,8 @@ test("guest browses the tribute collections, places a sticker and restores it", 
   await page.getByRole("button", { name: "Escolher figurinha" }).click();
   const album = page.getByRole("dialog");
   await album.getByRole("button", { name: "Todos", exact: true }).click();
-  await expect(album.locator(".album-grid button")).toHaveCount(78);
-  for (const collection of stickerCollections.slice(2)) {
+  await expect(album.locator(".album-grid button")).toHaveCount(stickerIds.length);
+  for (const collection of stickerCollections.filter(({ id }) => Object.hasOwn(tributeCollections, id))) {
     await album
       .getByRole("button", { name: collection.name, exact: true })
       .click();

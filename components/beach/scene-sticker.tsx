@@ -49,14 +49,15 @@ function spriteBounds(id: StickerId) {
     : ((bounds as Partial<Record<StickerId, number[]>>)[id] ?? [0, 0, 256, 256]);
 }
 
-export function stickerSilhouette(point: Point, id: StickerId) {
+export function stickerSpeechAnchor(point: Point, id: StickerId) {
   const [left, top, right, bottom] = spriteBounds(id);
-  const { anchor } = stickerProfile(id);
+  const { anchor, speaker } = stickerProfile(id);
   const width = stickerWidth(point, id);
   return {
-    x: point.x + ((left + right) / 512 - anchor.x) * width,
-    top: point.y + (top / 256 - anchor.y) * width * beachAspect,
+    x: point.x + ((speaker?.x ?? (left + right) / 512) - anchor.x) * width,
+    top: point.y + ((speaker?.y ?? top / 256) - anchor.y) * width * beachAspect,
     bottom: point.y + (bottom / 256 - anchor.y) * width * beachAspect,
+    hasSpeaker: Boolean(speaker),
   };
 }
 

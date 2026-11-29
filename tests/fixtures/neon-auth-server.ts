@@ -98,7 +98,7 @@ function session(token: string, actor: string) {
   };
 }
 
-async function populateBeach(composition: boolean | "crowded" | "perspective" | "speech") {
+async function populateBeach(composition: boolean | "crowded" | "perspective" | "speech" | "beach-guests") {
   const samples = [
     ["Lia", "paredao", "quadras", 0],
     ["Rafa", "foguete", "quadras", 1],
@@ -136,8 +136,18 @@ async function populateBeach(composition: boolean | "crowded" | "perspective" | 
       );
       guests.push({ name: `Convidado ${guests.length + 1}`, sticker, spot });
     }
-  } else if (composition === "speech") {
-    const cast: [string, StickerId, number, number, string?][] = [
+  } else if (composition === "speech" || composition === "beach-guests") {
+    const cast: [string, StickerId, number, number, string?][] = composition === "beach-guests" ? [
+      ["Simone", "defesa-em-mergulho", 340, 535, "Ainda dá!"],
+      ["Marina", "afro-e-volei", 653, 570],
+      ["Joana", "mae-com-bebe", 1235, 413, "Hora do colinho."],
+      ["Mário", "grandao-do-cooler", 1378, 520],
+      ["Nina", "canga-ao-vento", 845, 637, "Olha a brisa!"],
+      ["Beto", "leitura-na-toalha", 471, 700, "Só mais uma página."],
+      ["Cida", "canga-geometrica-na-cadeira", 1060, 816, "Que sombra boa!"],
+      ["Caio", "pai-e-filha", 295, 963, "Vamos passear?"],
+      ["Ivo", "brinde-sobre-rodas", 1108, 986],
+    ] : [
       ["Lia", "crawl", 75, 154, "A próxima é nossa! 🏐"],
       ["Rafa", "tchibum", 246, 244, "Bora pro vôlei depois do mergulho?"],
       ["Davi", "calcadao", 1460, 992, "Já reservei meu cantinho na areia. Tragam canga, protetor e muita água! ☀️"],

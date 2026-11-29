@@ -17,6 +17,11 @@ const collections = {
     categories: ["anime", "sports", "music", "movies-games"],
     showAll: true,
   },
+  "gente-da-praia": {
+    name: "Gente da praia",
+    categories: ["familia-e-pets", "cangas", "descanso-e-conversa", "esporte-e-movimento", "jeitos-da-praia"],
+    showAll: false,
+  },
 } as const;
 
 type CollectionId = keyof typeof collections;
@@ -33,6 +38,11 @@ const categoryNames: Record<CategoryId, string> = {
   sports: "Esportes",
   music: "Música",
   "movies-games": "Cinema e games",
+  "familia-e-pets": "Família e pets",
+  cangas: "Cangas",
+  "descanso-e-conversa": "Descanso e conversa",
+  "esporte-e-movimento": "Esporte e movimento",
+  "jeitos-da-praia": "Jeitos da praia",
 };
 
 type Sticker = { name: string; category: CategoryId; zone: ZoneId };
@@ -216,7 +226,40 @@ const originals = {
   },
 } as const satisfies Record<string, Sticker>;
 
-export const stickers = { ...originals, ...tributes };
+const beachGuests = {
+  "mae-com-bebe": { name: "Mãe com bebê no colo", category: "familia-e-pets", zone: "gazebo" },
+  "pai-e-filha": { name: "Pai e filha de mãos dadas", category: "familia-e-pets", zone: "calcadao" },
+  "colo-de-gato": { name: "Gato no colo", category: "familia-e-pets", zone: "gazebo" },
+  "passeio-com-cachorro": { name: "Passeio com o cachorro", category: "familia-e-pets", zone: "calcadao" },
+  "canga-florida": { name: "Canga florida", category: "cangas", zone: "beira-mar" },
+  "canga-vestido-e-coco": { name: "Canga-vestido e água de coco", category: "cangas", zone: "coolers" },
+  "canga-na-caminhada": { name: "Caminhada descalça de canga", category: "cangas", zone: "beira-mar" },
+  "canga-geometrica-na-cadeira": { name: "Canga geométrica na cadeira", category: "cangas", zone: "cadeiras" },
+  "danca-de-canga": { name: "Dança de canga", category: "cangas", zone: "gazebo" },
+  "canga-ao-vento": { name: "Canga aberta ao vento", category: "cangas", zone: "beira-mar" },
+  "leitura-na-toalha": { name: "Leitura na toalha", category: "descanso-e-conversa", zone: "beira-mar" },
+  "oculos-na-espreguicadeira": { name: "Óculos escuros na espreguiçadeira", category: "descanso-e-conversa", zone: "cadeiras" },
+  "risada-na-praia": { name: "Gargalhada na praia", category: "descanso-e-conversa", zone: "gazebo" },
+  "conversa-animada": { name: "Conversa de mãos abertas", category: "descanso-e-conversa", zone: "gazebo" },
+  "violao-na-areia": { name: "Violão na areia", category: "descanso-e-conversa", zone: "beira-mar" },
+  "foto-na-praia": { name: "Foto da praia pelo celular", category: "descanso-e-conversa", zone: "calcadao" },
+  "cochilo-na-toalha": { name: "Cochilo na toalha", category: "descanso-e-conversa", zone: "beira-mar" },
+  "defesa-em-mergulho": { name: "Defesa de peixinho", category: "esporte-e-movimento", zone: "quadras" },
+  "pronto-para-receber": { name: "Agachado para a defesa", category: "esporte-e-movimento", zone: "quadras" },
+  "chute-de-futevolei": { name: "Chute alto de futevôlei", category: "esporte-e-movimento", zone: "beira-mar" },
+  "yoga-da-arvore": { name: "Yoga na postura da árvore", category: "esporte-e-movimento", zone: "beira-mar" },
+  "pulo-de-alegria": { name: "Pulo de alegria", category: "esporte-e-movimento", zone: "beira-mar" },
+  "alongamento-na-areia": { name: "Alongamento na areia", category: "esporte-e-movimento", zone: "beira-mar" },
+  "ponto-de-joelhos": { name: "Comemoração de joelhos", category: "esporte-e-movimento", zone: "quadras" },
+  "grandao-do-cooler": { name: "Barbudo levando o cooler", category: "jeitos-da-praia", zone: "coolers" },
+  "aceno-prateado": { name: "Sorriso e aceno de cabelos prateados", category: "jeitos-da-praia", zone: "calcadao" },
+  "brinde-sobre-rodas": { name: "Bebida gelada sobre rodas", category: "jeitos-da-praia", zone: "calcadao" },
+  "afro-e-volei": { name: "Atleta de cabelo afro com bola", category: "jeitos-da-praia", zone: "quadras" },
+  "protetor-no-ombro": { name: "Protetor solar no ombro", category: "jeitos-da-praia", zone: "beira-mar" },
+  "bolsa-de-praia": { name: "Óculos e bolsa de praia", category: "jeitos-da-praia", zone: "cadeiras" },
+} as const satisfies Record<string, Sticker>;
+
+export const stickers = { ...originals, ...tributes, ...beachGuests };
 export type StickerId = keyof typeof stickers;
 export const stickerIds = Object.keys(stickers) as StickerId[];
 
