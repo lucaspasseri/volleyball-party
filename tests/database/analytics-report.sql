@@ -125,4 +125,17 @@ begin
   assert jsonb_array_length(report->'buckets') = 31;
   assert octet_length(report::text) < 12000, 'client payload bounded by intervals and dimensions';
 end $$;
+-- Exercise the report's cached statements beyond PostgreSQL's first five
+-- custom plans. Each invocation has its own five-second statement budget.
+select format($sql$
+  do $test$
+  declare report jsonb;
+  begin
+    report := pesca.analytics_report('analytics-organizer', '2026-07-01', '2026-07-31', 'day', %L);
+    assert report->'overview' @> '{"events":40000,"sessions":8000,"visitors":2000,"returning":2000}';
+    assert report->'guestList' @> '{"paired":2000,"meanSeconds":480000}';
+  end $test$;
+$sql$, case when n = 7 then 'presenca' else null end)
+from generate_series(1, 7) as n
+\gexec
 rollback;
