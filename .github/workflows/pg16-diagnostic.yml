@@ -1,0 +1,46 @@
+name: Temporary PostgreSQL report diagnosis
+
+on:
+  push:
+    branches: [diagnostics/pg16-report]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - name: Install PostgreSQL test binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql postgresql-contrib
+          pg_config --bindir >> "$GITHUB_PATH"
+      - name: Collect plans from disposable clusters
+        shell: bash
+        run: |
+          mkdir -p diagnostics
+          { uname -a; lscpu; free -h; df -h "$RUNNER_TEMP"; pg_config --version; } > diagnostics/environment.txt 2>&1
+          # Change the timeout only in this temporary checkout, keeping every fixture row and assertion intact.
+          sed -i "s/set local statement_timeout = '5s';/set local statement_timeout = '60s';/" tests/database/analytics-report.sql
+          sed -i "/^begin;$/a select version(), current_setting('work_mem'), current_setting('shared_buffers'), current_setting('effective_cache_size'), current_setting('random_page_cost'), current_setting('max_parallel_workers_per_gather');" tests/database/analytics-report.sql
+          python3 scripts/diagnostic-repeat.py
+          status=0
+          for iteration in 1 2 3; do
+            npm run test:db > "diagnostics/run-${iteration}.log" 2>&1 || status=1
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: pg16-report-diagnostics
+          path: diagnostics/
+          if-no-files-found: warn
