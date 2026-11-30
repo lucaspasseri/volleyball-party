@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ArrowUpRight, Waves } from "lucide-react";
 import { getActiveEvent } from "@/lib/event-server";
 import styles from "./report.module.css";
@@ -8,13 +9,13 @@ export default async function AnalyticsLayout({ children }: Readonly<{ children:
     <div className={styles.dashboard}>
       <header className={styles.header}>
         <div className={styles.shell}>
-          <a className={styles.brand} href="/">
+          <Link className={styles.brand} href="/">
             <span className={styles.brandIcon}><Waves aria-hidden="true" size={19} /></span>
             {event?.name ?? "Convite"}
-          </a>
-          <a className={styles.organizerLink} href="/organizador">
+          </Link>
+          <Link className={styles.organizerLink} href="/organizador">
             Lista do organizador <ArrowUpRight aria-hidden="true" size={15} />
-          </a>
+          </Link>
         </div>
       </header>
       <main className={styles.shell}>{children}</main>

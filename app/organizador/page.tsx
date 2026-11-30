@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { getOrganizerRows } from "@/lib/organizer-data";
 import type { OrganizerRow } from "@/lib/organizer";
@@ -13,9 +14,9 @@ export default async function OrganizerPage() {
   const rows = await getOrganizerRows().catch(() => undefined);
   return (
     <main className="container organizer-page">
-      <a className="text-link" href="/#presenca">
+      <Link className="text-link" href="/#presenca">
         Voltar ao convite
-      </a>
+      </Link>
       <h1>Lista do organizador</h1>
       {rows === undefined ? (
         <p role="alert">
@@ -52,12 +53,12 @@ function OrganizerList({ rows }: { rows: OrganizerRow[] }) {
         <a className="text-link" href="/organizador">
           Atualizar lista
         </a>
-        <a className="text-link" href="/admin/event">
+        <Link className="text-link" href="/admin/event">
           Configurações do evento
-        </a>
-        <a className="text-link" href="/admin/analytics">
+        </Link>
+        <Link className="text-link" href="/admin/analytics">
           Análise do convite
-        </a>
+        </Link>
       </div>
       <p>
         Ocultar remove a resposta da lista pública, da contagem e da

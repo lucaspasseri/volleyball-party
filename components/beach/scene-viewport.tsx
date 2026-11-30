@@ -4,6 +4,7 @@ import { beachScene } from "@/lib/beach-art";
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -118,7 +119,7 @@ export function SceneViewport({
     }
   }, []);
   const reduced = useReducedMotion();
-  const center = (p: Point, smooth = false) => {
+  const center = useCallback((p: Point, smooth = false) => {
     const el = viewport.current!,
       art = stage.current!;
     el.scrollTo({
@@ -126,22 +127,24 @@ export function SceneViewport({
       top: p.y * art.offsetHeight - el.clientHeight / 2,
       behavior: smooth && !reduced ? "smooth" : "instant",
     });
-  };
+  }, [reduced]);
   const zoomCenter = useRef<Point | null>(null);
   useLayoutEffect(() => {
     if (zoomCenter.current) {
       center(zoomCenter.current);
       zoomCenter.current = null;
     }
-  }, [zoom]); // The camera targets the same artwork point after changing its physical size.
-  useEffect(() => {
-    if (!focus) return;
+  }, [zoom, center]); // The camera targets the same artwork point after changing its physical size.
+  const focusCamera = useEffectEvent((focus: CameraTarget) => {
     if (viewport.current!.clientWidth < 600 && zoom === 1) {
       zoomCenter.current = focus.point;
       setZoom(2);
     } else {
       center(focus.point, true);
     }
+  });
+  useEffect(() => {
+    if (focus) focusCamera(focus);
   }, [focus]);
   const changeZoom = (next: number) => {
     const el = viewport.current!,

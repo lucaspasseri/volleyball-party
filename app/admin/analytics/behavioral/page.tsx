@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { Clock3 } from "lucide-react";
 import { ReportNavigation } from "@/components/analytics/report-navigation";
@@ -32,7 +33,7 @@ export default async function BehavioralPage({ searchParams }: { searchParams: P
       <h1>Comportamento no convite</h1><p>Acesso restrito ao organizador.</p>
       <p>{result.status === "signed-out" ? "Entre com sua conta Google pelo convite."
         : "Sua conta Google está conectada. Ela precisa ser cadastrada como organizadora neste ambiente."}</p>
-      <a href="/#presenca" className={shared.action}>Ir ao convite</a>
+      <Link href="/#presenca" className={shared.action}>Ir ao convite</Link>
     </div>;
   }
 

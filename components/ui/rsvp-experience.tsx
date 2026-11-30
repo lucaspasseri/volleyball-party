@@ -97,6 +97,8 @@ export function RsvpExperience({
       try {
         if (logout) {
           const response = await signOut();
+          // A full reload clears server-rendered authenticated state after sign-out.
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
           if (response.ok) window.location.assign("/#presenca");
           else setAuthError(response.error ?? "Tente sair novamente.");
         } else {
@@ -485,6 +487,8 @@ export function RsvpExperience({
               </button>
             </fieldset>
             {unavailable && (
+              // Retry intentionally reloads server state.
+              // eslint-disable-next-line @next/next/no-html-link-for-pages
               <a className="text-link" href="/#presenca">
                 Recarregar para tentar de novo
               </a>

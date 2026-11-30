@@ -37,7 +37,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         <p>{result.status === "signed-out"
           ? "Entre com sua conta Google pelo convite."
           : "Sua conta Google está conectada. Ela precisa ser cadastrada como organizadora neste ambiente."}</p>
-        <a className={styles.action} href="/#presenca">Ir ao convite</a>
+        <Link className={styles.action} href="/#presenca">Ir ao convite</Link>
       </div>
     );
   }

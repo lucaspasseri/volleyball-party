@@ -206,6 +206,8 @@ export default function StickerGallery({
                     whileTap={reduced ? undefined : { scale: 0.94 }}
                     onClick={() => select(id)}
                   >
+                    {/* Small precompressed WebP stickers are reused in the scene; keep their original transparent pixels. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={stickerSrc(id)}
                       alt=""

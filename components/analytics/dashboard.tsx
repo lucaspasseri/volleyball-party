@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Activity, ArrowUpRight, ChartNoAxesColumnIncreasing, ClipboardCheck, Eye, Layers3, MousePointer2, Repeat2, Timer, UsersRound } from "lucide-react";
 import { stickers, stickerCollections } from "@/lib/stickers";
 import { prepareChart } from "@/lib/analytics/reporting/chart-data";
@@ -137,7 +138,7 @@ function PlaygroundReport({ report, metrics }: { report: AnalyticsReport; metric
           <h2 id="playground-title">Praia de figurinhas</h2>
           <p>Histórico de interações. Uma figurinha pode gerar vários eventos ao longo do tempo.</p>
         </div>
-        <a className={styles.inlineLink} href="/#expectativas">Ver praia atual <ArrowUpRight aria-hidden="true" size={15} /></a>
+        <Link className={styles.inlineLink} href="/#expectativas">Ver praia atual <ArrowUpRight aria-hidden="true" size={15} /></Link>
       </div>
       <StatList stats={[
         { label: "Visitantes expostos", value: number(playground.visitors) },

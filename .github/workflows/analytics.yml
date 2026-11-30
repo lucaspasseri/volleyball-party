@@ -43,7 +43,7 @@ jobs:
         run: npm run test:e2e:rsvp -- analytics.spec.ts dashboard.spec.ts behavioral.spec.ts spatial.spec.ts studio.spec.ts rsvp.spec.ts event-settings.spec.ts
         env:
           PLAYWRIGHT_RSVP_PRODUCTION: "1"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: failure()
         with:
           name: browser-test-results

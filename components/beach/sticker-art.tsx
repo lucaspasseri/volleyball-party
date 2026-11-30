@@ -39,6 +39,8 @@ export const StickerArt = memo(function StickerArt({
   );
   if (!isCharacter(id))
     return (
+      // Local transparent artwork is sized by the scene and reused during drag.
+      // eslint-disable-next-line @next/next/no-img-element
       <img
         src={stickerSrc(id)}
         width={size}

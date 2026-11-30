@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { Clock3 } from "lucide-react";
 import { ReportNavigation } from "@/components/analytics/report-navigation";
@@ -37,7 +38,7 @@ export default async function SpatialPage({ searchParams }: { searchParams: Prom
         <p>{result.status === "signed-out"
           ? "Entre com sua conta Google pelo convite."
           : "Sua conta Google está conectada. Ela precisa ser cadastrada como organizadora neste ambiente."}</p>
-        <a className={styles.action} href="/#presenca">Ir ao convite</a>
+        <Link className={styles.action} href="/#presenca">Ir ao convite</Link>
       </div>
     );
   }

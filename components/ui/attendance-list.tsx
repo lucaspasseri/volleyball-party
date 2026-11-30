@@ -153,6 +153,8 @@ export function AttendanceList({
                           return (
                             <li key={`${guest.display_name}-${index}`}>
                               {avatar ? (
+                                // Avatars are external user URLs; direct loading preserves the no-referrer policy.
+                                // eslint-disable-next-line @next/next/no-img-element
                                 <img src={avatar} width={32} height={32} alt="" loading="lazy" referrerPolicy="no-referrer" />
                               ) : (
                                 <span className="guest-initial" aria-hidden="true">{guest.display_name.slice(0, 1)}</span>
