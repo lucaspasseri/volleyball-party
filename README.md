@@ -51,6 +51,7 @@ flowchart LR
 - **Retryable ingestion and RSVP attribution.** Replayed batches keep their event IDs. PostgreSQL deduplicates them, and the RSVP transaction isolates optional attribution errors so a failed analytics write can leave a valid RSVP intact. [Analytics lifecycle](docs/analytics/architecture.md)
 - **A map shared across screen sizes.** The playground converts positions to fractions of the source artwork. Analytics reuses ground anchors so the same saved location maps to the same chart region after a zoom or resize. [Spatial analytics](docs/ANALYTICS-SPATIAL.md)
 - **Correct totals across time.** Daily buckets speed up eligible reads. Period visitor and conversion metrics still use their source populations because a browser appearing on two days can represent one period visitor. [Analytical models](docs/analytics/data-platform.md#additivity)
+- **A production regression fixed at the source.** Function-scoped PostgreSQL planning and JIT settings resolved a PostgreSQL 16 report timeout while retaining the five-second regression budget. [Performance investigation](docs/analytics/performance-report.md)
 - **Event identity that survives edits.** A stable UUID links RSVPs, photos, placements and analytics to an event while its schedule and venue can change. A future event can use the same invitation codebase with its own records. [Event configuration and reuse](docs/EVENTS.md)
 
 ## Local development
@@ -74,7 +75,7 @@ Open [localhost:3000](http://localhost:3000), or the exact origin in `SITE_URL`.
 | Application and database boundaries | [Architecture](docs/architecture.md) · [RSVP](docs/RSVP.md) · [Playground](docs/PRAIA.md) |
 | Collection and metric definitions | [Analytics lifecycle](docs/analytics/architecture.md) · [Event contracts](docs/ANALYTICS.md) · [Metric dictionary](docs/ANALYTICS-METRICS.md) |
 | Analytical processing and reporting | [Data platform](docs/analytics/data-platform.md) · [Data quality](docs/analytics/data-quality.md) · [Exports](docs/analytics/data-exports.md) |
-| Testing and operation | [Testing](docs/analytics/testing.md) · [Operations and deployment](docs/operations.md) · [Analytics runbook](docs/analytics/operational-runbook.md) |
+| Testing and operation | [Database administration](docs/operations.md#remove-application-test-data) · [Testing](docs/analytics/testing.md) · [Operations and deployment](docs/operations.md) · [Analytics runbook](docs/analytics/operational-runbook.md) |
 | Configuration and reuse | [Event settings and future birthdays](docs/EVENTS.md) |
 | Decisions and learning | [Engineering decisions](docs/engineering-decisions.md) · [Learning retrospective](docs/learning-retrospective.md) · [Consolidation and verification](docs/consolidation.md) |
 

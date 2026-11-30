@@ -36,7 +36,7 @@ try {
     "-l",
     join(root, "postgres.log"),
     "-o",
-    `-k "${root}" -c listen_addresses=''`,
+    `-k "${root}" -c listen_addresses='' -c neon.project_id=disposable -c neon.branch_id=test`,
     "start",
   ]);
   started = true;
@@ -60,6 +60,7 @@ try {
     DATABASE_URL: url("pesca_runtime"),
     PESCA_TEST_OWNER_URL: url("pesca_test_owner"),
     ANALYTICS_RSVP_SECRET: "42".repeat(32),
+    DEV_DATABASE_IDENTITY: "disposable/test/postgres",
   };
   const verify = (expectFunnels = false) => {
     const result = run(process.execPath, ["--import", "tsx", "scripts/analytics-quality.mjs"], testEnv, "pipe");
@@ -105,6 +106,32 @@ try {
     verify(true);
   } else if (process.argv.length === 2) {
     migrate(); // Replaying a synchronized catalog must be a no-op.
+    run("psql", [url("pesca_test_owner"), "-v", "ON_ERROR_STOP=1", "-c",
+      `create schema neon_auth; create table neon_auth."user" (id text primary key); insert into neon_auth."user" values ('bootstrap-test')`]);
+    const organizer = (env) => spawnSync(process.execPath, ['scripts/organizer.mjs', 'dev'], {
+      env: { ...testEnv, ...env }, encoding: 'utf8',
+    });
+    const created = organizer({ ORGANIZER_USER_ID: 'bootstrap-test' });
+    assert.equal(created.status, 0, created.stderr);
+    assert.match(created.stdout, /Organizer created/);
+    const repeated = organizer({ ORGANIZER_USER_ID: 'bootstrap-test' });
+    assert.equal(repeated.status, 0, repeated.stderr);
+    assert.match(repeated.stdout, /already exists/);
+    const missing = organizer({ ORGANIZER_USER_ID: '' });
+    assert.notEqual(missing.status, 0);
+    assert.match(missing.stderr, /ORGANIZER_USER_ID/);
+    const unknown = organizer({ ORGANIZER_USER_ID: 'unknown' });
+    assert.notEqual(unknown.status, 0);
+    assert.match(unknown.stderr, /does not exist/);
+    const ambiguous = organizer({ ORGANIZER_USER_ID: 'bootstrap-test', DEV_DATABASE_IDENTITY: '' });
+    assert.notEqual(ambiguous.status, 0);
+    const wrongTarget = spawnSync(process.execPath, ['scripts/organizer.mjs', 'production'], {
+      env: { ...testEnv, ADMIN_DATABASE_URL: url('pesca_test_owner'), ORGANIZER_USER_ID: 'bootstrap-test' },
+      encoding: 'utf8',
+    });
+    assert.notEqual(wrongTarget.status, 0);
+    assert.match(wrongTarget.stderr, /does not match/);
+    console.log('Organizer bootstrap assertions passed.');
     run("psql", [
       url("pesca_test_owner"),
       "-v",
@@ -156,6 +183,34 @@ try {
       PESCA_TEST_OWNER_URL: url("pesca_test_owner", "pesca_event_test"),
       DATABASE_URL: url("pesca_runtime", "pesca_event_test"),
     });
+    const cleanup = (...args) => run(process.execPath, ['scripts/cleanup.mjs', 'dev', ...args], testEnv, 'pipe');
+    const preview = cleanup();
+    assert.match(preview, /Preview only/);
+    assert.match(preview, /analytics_pipeline_runs: [1-9]/);
+    assert.match(cleanup(), /analytics_pipeline_runs: [1-9]/); // Preview must not mutate data.
+    const noConfirmation = spawnSync(process.execPath, ['scripts/cleanup.mjs', 'production', '--apply'], {
+      env: testEnv, encoding: 'utf8',
+    });
+    assert.notEqual(noConfirmation.status, 0);
+    const wrongCleanupTarget = spawnSync(process.execPath, ['scripts/cleanup.mjs', 'dev', '--apply'], {
+      env: { ...testEnv, DEV_DATABASE_IDENTITY: 'wrong' }, encoding: 'utf8',
+    });
+    assert.notEqual(wrongCleanupTarget.status, 0);
+    assert.match(cleanup('--apply'), /Cleanup committed/);
+    assert.match(cleanup(), /analytics_events: 0/);
+    run('psql', [url('pesca_test_owner'), '-v', 'ON_ERROR_STOP=1', '-c', `
+      do $$ begin
+        assert exists (select 1 from neon_auth."user" where id = 'bootstrap-test');
+        assert exists (select 1 from pesca.organizers where user_id = 'bootstrap-test');
+        assert exists (select 1 from pesca.events);
+        assert exists (select 1 from pesca.active_event);
+        assert exists (select 1 from pesca.schema_migrations where name like '023_%');
+        assert exists (select 1 from pesca.analytics_spatial_zones);
+        assert not exists (select 1 from pesca.rsvps);
+        assert not exists (select 1 from pesca.sticker_placements);
+        assert not exists (select 1 from pesca.analytics_daily);
+      end $$`]);
+    console.log('Cleanup preservation assertions passed.');
   } else {
     throw new Error("Use npm run test:db, test:e2e:rsvp, analytics:fixtures or analytics:benchmark.");
   }

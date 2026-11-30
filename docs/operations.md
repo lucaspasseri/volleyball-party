@@ -30,11 +30,30 @@ test -e .env.local || cp .env.example .env.local
 | `ANALYTICS_RSVP_SECRET` | Stable server-only secret for opt-in attribution. Generate with `openssl rand -hex 32`. Rotation changes derived analytics IDs. |
 | `NEXT_PUBLIC_ANALYTICS_SESSION_IDLE_MINUTES` | Optional build-time override for both client and report session logic. Default is 30 minutes. |
 | `DEV_ADMIN_DATABASE_URL`, `ADMIN_DATABASE_URL` | Direct connections used by the corresponding operator commands. Keep them out of application and preview environment variables. |
+| `DEV_DATABASE_IDENTITY` | Exact development target for organizer and cleanup operations. |
+| `ORGANIZER_USER_ID` | Operator-only authenticated Neon Auth user ID, configured separately in `.env.dev-admin` and `.env.admin`. See [organizer access](RSVP.md#acesso-do-organizador). |
 | `ANALYTICS_PIPELINE_DATABASE_URL`, `ANALYTICS_PIPELINE_BATCH_DAYS`, `ANALYTICS_RETENTION_DAYS` | Operator settings for pipeline credentials, batch size, and retention. [Pipeline and recovery](analytics/operational-runbook.md#data-studio-pipeline) · [Retention](analytics/production-readiness.md#privacy-and-retention) |
 
 ## Migrations and deployment
 
-The [migration runner](../scripts/migrate.mjs) checks the database target, takes a transaction lock and records migration checksums. Apply pending migrations through 020 in development or preview first. Append a new migration to change SQL. For an older installation with no recorded migration history, compare schema and initialization data with a clean database before using `--baseline NNN_name.sql`.
+The [migration runner](../scripts/migrate.mjs) checks the database target, takes a transaction lock and records migration checksums. Apply pending migrations through 023 in development or preview first. Append a new migration to change SQL. For an older installation with no recorded migration history, compare schema and initialization data with a clean database before using `--baseline NNN_name.sql`.
+
+Organizer and cleanup commands require an exact development identity in `DEV_DATABASE_IDENTITY`: `project-id/branch-id/database` for Neon, or `local/database/port` for a loopback PostgreSQL connection. Set it independently after checking the intended target; for the currently configured local database the value is `local/volleyball_party_dev/5432`. Production is pinned to the known Neon project, branch and database. Organizer initialization additionally requires the same branch's `neon_auth."user"` table and an existing `ORGANIZER_USER_ID`. Local PostgreSQL without Neon Auth cannot verify or initialize that user.
+
+### Remove application test data
+
+These commands affect **all events** and all guest and analytics data, including any real records. Review the counts and target before applying; obtain authorization separately before any persistent cleanup. They preserve schema, migration history, Auth users, organizers, event settings, reference zones and static assets. The apply operation locks affected tables and deletes in one transaction, including guest photos, RSVP records, placements, analytics events, rate limits, derived daily facts, pipeline runs, publication and dirty-day state. Stop guest traffic and the analytics pipeline first; restart the pipeline with a full publication when new data is available. The preview is read-only and its counts can change before apply.
+
+```sh
+# Configure DEV_DATABASE_IDENTITY in the ignored .env.dev-admin first.
+npm run db:cleanup:dev
+npm run db:cleanup:production
+# Only after explicitly authorizing cleanup and verifying the printed target:
+npm run db:cleanup:dev -- --apply
+npm run db:cleanup:production -- --apply --confirm-production
+```
+
+Use a database restore point before applying. Never commit operator environment files. A cleanup is not reversible except by restoring a backup.
 
 1. Use separate database, Auth and analytics secrets for development, previews and production. Check the backup or branch restore point and compare pre-release counts on an isolated copy. Verify the event backfill and compare RSVP, placement and analytics totals. [Event migration and deployment](EVENTS.md#migration-and-deployment)
 2. An authorized operator applies `npm run db:migrate:production` using the direct owner connection in `ADMIN_DATABASE_URL` before publishing code that requires it. The migrations can hold table locks. Plan the rollout for a low-traffic period. A failed migration rolls back its transaction. Confirm schema compatibility before rolling back the application.
@@ -64,7 +83,7 @@ Use `full` to initialize if the status shows no first publication. Use increment
 
 ## Before sharing the invitation
 
-- [ ] Confirm the actual Netlify revision and production migrations through 020. Verify the canonical site and the Netlify alias against the current configuration.
+- [ ] Confirm the actual Netlify revision and production migrations through 023. Verify the canonical site and the Netlify alias against the current configuration.
 - [ ] Check the public date and time, meeting point and directions against the organizer's plans. The 27 November 2026 public calendar listed 7 January 2027, 09:00–17:00 São Paulo time, at Praia de Copacabana with the meeting-point placeholder. Confirm the exact meeting point and nearby reference before guests rely on the directions.
 - [ ] Check production runtime variables and organizer access. Confirm the real sign-in return path and RSVP availability without creating synthetic production replies. Verify the RSVP and public list in isolated preview, and check existing records or observe the first real RSVP with the guest's permission.
 - [ ] Confirm default consent and opt-out in the hosted invitation. Verify accepted ingestion on preview. Review production health, freshness, and logs when the analytics routes are deployed.

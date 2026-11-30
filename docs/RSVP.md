@@ -6,13 +6,14 @@ A seção de presença mostra a contagem de confirmações. O botão **Descubra 
 
 ## Acesso do organizador
 
-Entre pelo convite com a conta Google do organizador. No painel **Auth → Users** da mesma branch Neon, copie o ID dessa conta. Na conexão administrativa do PostgreSQL, execute:
+Entre pelo convite com a conta Google do organizador. No painel **Auth → Users** da mesma branch Neon, copie o ID dessa conta. Configure `ORGANIZER_USER_ID` e a URL administrativa em `.env.dev-admin` para desenvolvimento ou `.env.admin` para produção. Esses arquivos são ignorados pelo Git. Os IDs de Auth podem diferir entre ambientes, mesmo para a mesma conta Google. Execute o comando correspondente:
 
-```sql
-insert into pesca.organizers (user_id)
-values ('ID-DO-ORGANIZADOR')
-on conflict do nothing;
+```sh
+npm run db:organizer:dev
+npm run db:organizer:production
 ```
+
+O comando verifica o destino e confirma que o ID existe na tabela de usuários do Neon Auth antes de autorizar. Pode ser repetido sem duplicar a autorização. Desenvolvimento exige `DEV_DATABASE_IDENTITY`, conforme o [guia de operações](operations.md). Um PostgreSQL local sem Neon Auth não permite validar o usuário; use a branch Neon correspondente. Não coloque o ID em arquivos públicos ou variáveis do navegador.
 
 Abra `/organizador` com essa conta para ler respostas, exportar CSV e ocultar ou restaurar convidados. A autorização é consultada também na exportação e na moderação. Abra **Configurações do evento** para editar o convite. Ocultar tira o convidado da lista pública, das contagens e do mapa. A atualização de RSVP feita pelo convidado preserva a moderação.
 

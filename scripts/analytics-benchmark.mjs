@@ -35,7 +35,7 @@ async function measure(statement, parameters) {
     value = rows[0].value;
   }
   const warm = times.slice(1).sort((a, b) => a - b);
-  return { firstMs: round(times[0]), medianMs: round(warm[2]), value };
+  return { firstMs: round(times[0]), medianMs: round(warm[2]), slowestMs: round(Math.max(...times)), value };
 }
 
 const round = number => Number(number.toFixed(2));
@@ -46,8 +46,8 @@ async function compare(name, before, after, parameters) {
   const comparable = structuredClone(a.value);
   delete comparable.overview.conversionVisitors;
   assert.deepEqual(comparable, b.value);
-  console.log(JSON.stringify({ name, before: { firstMs: b.firstMs, medianMs: b.medianMs },
-    after: { firstMs: a.firstMs, medianMs: a.medianMs }, responseBytes: Buffer.byteLength(JSON.stringify(a.value)),
+  console.log(JSON.stringify({ name, before: { firstMs: b.firstMs, medianMs: b.medianMs, slowestMs: b.slowestMs },
+    after: { firstMs: a.firstMs, medianMs: a.medianMs, slowestMs: a.slowestMs }, responseBytes: Buffer.byteLength(JSON.stringify(a.value)),
     sameLegacyValues: true }));
 }
 
@@ -114,7 +114,7 @@ try {
     originalIngestion.indexOf("create or replace function pesca.ingest_analytics_events(")).replace("pesca.ingest_analytics_events(", "pesca.baseline_ingest_analytics_events("));
   await client.query("insert into pesca.organizers values ($1)", [actor]);
 
-  for (const volume of [1000, 10_000, 100_000]) {
+  for (const volume of [1000, 10_000, 40_000, 100_000]) {
     await client.query("truncate pesca.analytics_events, pesca.analytics_ingestion_limit");
     await client.query(`
       with samples as (
