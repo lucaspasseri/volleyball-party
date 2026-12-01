@@ -45,6 +45,20 @@ test("the spatial report requires a live organizer, including direct requests", 
   await expect(page.getByRole("heading", { name: "Mapa da praia" })).toHaveCount(0);
 });
 
+test("a failed spatial query shows a retry and recovers the same filtered report", async ({ page, request }) => {
+  expect((await control(request, { nextOrganizer: true })).ok()).toBe(true);
+  await login(page);
+  expect((await control(request, { failSpatialReport: true })).ok()).toBe(true);
+  await page.goto(sample);
+  await expect(page.getByRole("alert").filter({ hasText: "O relatório está indisponível." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Mapa da praia" })).toHaveCount(0);
+  expect((await control(request, { failSpatialReport: false })).ok()).toBe(true);
+  await page.getByRole("button", { name: "Tentar novamente" }).click();
+  await expect(page.getByRole("heading", { name: "Mapa da praia" })).toBeVisible();
+  await expect(page.getByLabel("De", { exact: true })).toHaveValue("2026-11-11");
+  await expect(page.getByRole("button", { name: "Atualizar dados" })).toBeVisible();
+});
+
 test("explores heat, cells, zones, transitions and filters across viewports", async ({ page, request }, testInfo) => {
   expect((await control(request, { nextOrganizer: true })).ok()).toBe(true);
   await login(page);

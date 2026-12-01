@@ -69,6 +69,49 @@ begin
 end $$;
 
 reset role;
+-- Three visitors share one cell, a fourth is alone, and the trio later moves to the scene edge.
+insert into pesca.analytics_events (id, name, visitor_id, session_id, occurred_at, page_path, section, properties, schema_version)
+select ('a1000000-0000-4000-8000-' || lpad(k::text, 12, '0'))::uuid,
+  name, ('a2000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid,
+  ('a3000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid, occurred_at, '/', 'expectativas',
+  jsonb_build_object('scene','copacabana-v1','stickerId','personalized','collectionId','personalized',
+    'placementId','a4000000-0000-8000-8000-' || lpad(n::text, 12, '0')) || position, 1
+from (
+  select n, n as k, 'sticker_placed' as name, timestamptz '2026-10-02 02:59:00Z' as occurred_at,
+    jsonb_build_object('x', case when n = 4 then .1 else .5 + n * .001 end, 'y', .66) as position
+  from generate_series(1, 4) n
+  union all
+  select n, n + 4, 'sticker_repositioned', timestamptz '2026-10-02 03:00:00Z',
+    jsonb_build_object('x',1,'y',1,'previousX',.5 + n * .001,'previousY',.66)
+  from generate_series(1, 3) n
+  union all
+  select 1, 8, 'sticker_removed', timestamptz '2026-10-03 03:00:00Z', '{}'::jsonb
+) actions;
+
+set local role pesca_runtime;
+do $$
+declare
+  actor constant text := 'spatial-organizer';
+  scene constant text := 'copacabana-v1';
+  origin_cell constant jsonb := '[{"layer":"sticker_placed","row":10,"col":12,"total":3}]';
+  edge_cell constant jsonb := '[{"layer":"sticker_repositioned","row":15,"col":23,"total":3}]';
+  report jsonb;
+begin
+  report := pesca.analytics_spatial_report(actor,'2026-10-01','2026-10-01',scene,null,null,null,null);
+  assert report @> '{"status":"ready","totals":{"sticker_placed":4,"sticker_repositioned":null}}';
+  assert report->'cells' = '[{"layer":"latest","row":10,"col":12,"total":3}]'::jsonb || origin_cell;
+
+  report := pesca.analytics_spatial_report(actor,'2026-10-01','2026-10-02',scene,null,null,null,null);
+  assert report->'cells' = '[{"layer":"latest","row":15,"col":23,"total":3}]'::jsonb || origin_cell || edge_cell;
+
+  report := pesca.analytics_spatial_report(actor,'2026-10-01','2026-10-03',scene,null,null,null,null);
+  assert report->'cells' = origin_cell || edge_cell, 'removal suppresses the two-visitor latest cell and preserves history';
+
+  report := pesca.analytics_spatial_report(actor,'2026-10-02','2026-10-03',scene,'sticker_repositioned',null,null,null);
+  assert report->'cells' = edge_cell, 'São Paulo date range excludes the original placement';
+end $$;
+
+reset role;
 -- Emulate a later schema that accepts v2, then reuse the same placement keys.
 alter table pesca.analytics_events drop constraint analytics_event_shape;
 insert into pesca.analytics_spatial_zones

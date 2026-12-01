@@ -1,4 +1,10 @@
 .filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.beachLink { color: var(--green); text-decoration: underline; }
+.refresh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 12px; }
+.refresh p { margin: 0; }
+.refresh p:empty { display: none; }
+.refresh button { display: inline-flex; align-items: center; gap: 6px; }
+.refresh button[aria-disabled="true"] { opacity: .7; cursor: wait; }
 .kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .kpis > div { min-height: 108px; }
 .kpis > div:nth-last-child(-n+2) > dd:first-of-type { font-size: clamp(1.05rem, 2.2vw, 1.42rem); overflow-wrap: anywhere; }

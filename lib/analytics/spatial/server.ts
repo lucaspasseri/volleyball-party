@@ -7,7 +7,8 @@ import type { SpatialFilters } from "./filters";
 
 type SpatialAccess =
   | { status: "signed-out" | "forbidden" }
-  | { status: "ready"; report: SpatialReport | null };
+  | { status: "ready"; report: SpatialReport; queriedAt: string }
+  | { status: "ready"; report: null; queriedAt?: never };
 
 export function getSpatialReport(filters: SpatialFilters | null): Promise<SpatialAccess> {
   return observeReport("spatial", query => loadReport(filters, query));
@@ -25,5 +26,5 @@ async function loadReport(filters: SpatialFilters | null, query: typeof queryAna
     [guest.id, filters.from, filters.to, filters.scene, filters.event, filters.collection, filters.sticker, filters.zone],
   );
   const report = spatialReportSchema.nullable().parse(data);
-  return report ? { status: "ready", report } : { status: "forbidden" };
+  return report ? { status: "ready", report, queriedAt: new Date().toISOString() } : { status: "forbidden" };
 }

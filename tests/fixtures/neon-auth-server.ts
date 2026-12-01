@@ -27,6 +27,7 @@ if (
 )
   throw new Error("The fixture needs a disposable PostgreSQL test socket.");
 const db = new Pool({ connectionString: ownerUrl });
+const spatialReport = "pesca.analytics_spatial_report(text,date,date,text,text,text,text,text)";
 const guest = "guest-test-maria";
 const organizer = "guest-test-organizer";
 const secondGuest = "guest-test-elisa";
@@ -221,7 +222,8 @@ async function handle(
         `truncate pesca.character_photos, pesca.guest_profiles, pesca.rsvps, pesca.sticker_placements,
           pesca.mutation_limits, pesca.analytics_events, pesca.analytics_ingestion_limit;
           truncate pesca.analytics_daily, pesca.analytics_publication, pesca.analytics_pipeline_runs, pesca.analytics_dirty_days;
-          update pesca.test_controls set fail_save=false, delay_save=0, fail_analytics=false`,
+          update pesca.test_controls set fail_save=false, delay_save=0, fail_analytics=false;
+          grant execute on function ${spatialReport} to pesca_runtime`,
       );
       tokens.clear();
       challenges.clear();
@@ -244,6 +246,8 @@ async function handle(
       if (body.deleteAnalyticsDay)
         await db.query(`delete from pesca.analytics_events
           where (occurred_at at time zone 'America/Sao_Paulo')::date = date '2026-11-11'`);
+      if (body.failSpatialReport === true) await db.query(`revoke execute on function ${spatialReport} from pesca_runtime`);
+      if (body.failSpatialReport === false) await db.query(`grant execute on function ${spatialReport} to pesca_runtime`);
       if (body.nextOrganizer) nextActor = organizer;
       if (body.nextGuest) nextActor = secondGuest;
       if (body.revokeSessions) tokens.clear();

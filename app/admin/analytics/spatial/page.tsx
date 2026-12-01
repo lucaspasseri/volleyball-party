@@ -4,14 +4,16 @@ import { Clock3 } from "lucide-react";
 import { ReportNavigation } from "@/components/analytics/report-navigation";
 import { SpatialDashboard } from "@/components/analytics/spatial/dashboard";
 import { SpatialFiltersForm } from "@/components/analytics/spatial/filters";
+import { SpatialRefresh } from "@/components/analytics/spatial/refresh";
 import type { ReportSearchParams } from "@/lib/analytics/reporting/filters";
 import { readSpatialFilters } from "@/lib/analytics/spatial/filters";
 import { getSpatialReport } from "@/lib/analytics/spatial/server";
 import styles from "../report.module.css";
+import spatialStyles from "./spatial.module.css";
 
 export const metadata: Metadata = {
   title: "Análise espacial da praia",
-  description: "Interações com as figurinhas no cenário de Copacabana.",
+  description: "Histórico de interações registradas com as figurinhas em Copacabana.",
   robots: { index: false, follow: false },
 };
 export const dynamic = "force-dynamic";
@@ -25,7 +27,8 @@ export default async function SpatialPage({ searchParams }: { searchParams: Prom
     return (
       <div className={styles.placeholder}>
         <h1>Análise espacial da praia</h1>
-        <p role="alert">O relatório está indisponível. Atualize a página para tentar novamente.</p>
+        <p role="alert">O relatório está indisponível.</p>
+        <SpatialRefresh />
       </div>
     );
   }
@@ -52,12 +55,13 @@ export default async function SpatialPage({ searchParams }: { searchParams: Prom
       <div className={styles.intro}>
         <div>
           <h1>Análise espacial da praia</h1>
-          <p>Explore onde as figurinhas foram colocadas e como mudaram de lugar.</p>
+          <p>Histórico de interações recebidas de visitantes que permitiram métricas. Para ver as figurinhas que estão na praia agora, abra <Link className={spatialStyles.beachLink} href="/#expectativas" prefetch={false}>a praia no convite</Link>.</p>
         </div>
         <span className={styles.zone}><Clock3 aria-hidden="true" size={15} /> Horário de São Paulo</span>
       </div>
       <SpatialFiltersForm key={JSON.stringify(params.fields)} fields={params.fields}
         zones={result.report?.zones ?? []} error={params.error} />
+      {result.queriedAt && <SpatialRefresh queriedAt={result.queriedAt} />}
       {result.report && params.filters && <SpatialDashboard report={result.report} filters={params.filters} />}
     </>
   );

@@ -22,6 +22,11 @@ const layerLabels = {
   sticker_repositioned: "Destinos de reposicionamentos",
   latest: "Últimas posições observadas",
 } satisfies Record<SpatialLayer, string>;
+const layerDescriptions = {
+  sticker_placed: "Destinos das colocações e trocas de figurinha registradas no período.",
+  sticker_repositioned: "Destinos dos reposicionamentos registrados no período.",
+  latest: "Último registro elegível no período para cada colocação identificada. Uma remoção registrada retira a posição desta camada.",
+} satisfies Record<SpatialLayer, string>;
 
 type MapData = Pick<SpatialReport, "zones" | "grid" | "cells" | "zoneCounts" | "transitions">;
 
@@ -60,7 +65,7 @@ export function SceneMap({ report, filters }: { report: MapData; filters: Spatia
 
   const selectedZone = filters.zone ? zoneDescription(filters.zone) : null;
   const description = mode === "heat"
-    ? (cells.length ? "Densidade relativa das células exibidas. Ajuste a suavização para explorar os agrupamentos." : "Sem densidade disponível para esta camada e estes filtros.")
+    ? (cells.length ? "Densidade relativa das posições registradas. Ajuste a suavização para explorar os agrupamentos." : "Sem densidade disponível para esta camada e estes filtros.")
     : mode === "scatter"
       ? (cells.length ? "Cada ponto representa uma célula da cena. Use as setas para percorrer os pontos e consultar os totais." : "Sem pontos disponíveis para esta camada e estes filtros.")
       : mode === "movement"
@@ -89,7 +94,7 @@ export function SceneMap({ report, filters }: { report: MapData; filters: Spatia
   return (
     <section aria-labelledby="spatial-map-title" className={`${reportStyles.panel} ${styles.mapPanel}`}>
       <div className={`${reportStyles.panelHeader} ${styles.mapHeader}`}>
-        <div><h2 id="spatial-map-title">Mapa da praia</h2><p>Cenário {scene.label}</p></div>
+        <div><h2 id="spatial-map-title">Mapa da praia</h2><p>Atividade registrada no cenário {scene.label}</p></div>
         <div role="group" aria-label="Modo de visualização" className={styles.modes}>
           {modes.map(({ id, label, icon: Icon }) => (
             <button key={id} type="button" aria-pressed={mode === id} onClick={() => { setMode(id); setInspection(null); }}>
@@ -184,7 +189,8 @@ export function SceneMap({ report, filters }: { report: MapData; filters: Spatia
       </div>
       <div className={styles.mapFooter}>
         <div>
-          <p>{description}</p>
+          <p>{layerMode && !layer ? "Seleções e remoções não registram uma posição de destino." : description}</p>
+          {layerMode && layer && <p className={reportStyles.note}>{layerDescriptions[layer]} Cada célula exibida reúne pelo menos três visitantes.</p>}
           <p aria-live="polite" className={styles.inspection}>{inspection?.query === query ? inspection.text : (mode === "zones" ? selectedZone : null)}</p>
         </div>
         {mode === "heat" && contours.length > 0 && (
@@ -193,7 +199,6 @@ export function SceneMap({ report, filters }: { report: MapData; filters: Spatia
           </div>
         )}
       </div>
-      {layerMode && layer === "latest" && <p className={reportStyles.note}>Último registro elegível no período para cada figurinha observada com identificador de colocação.</p>}
     </section>
   );
 }

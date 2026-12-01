@@ -12,6 +12,7 @@ import {
 } from "@/lib/stickers";
 
 import CharacterPicker from "./character-picker";
+import { StickerCollections } from "./sticker-collections";
 import {
   characterIds,
   isCharacter,
@@ -70,12 +71,6 @@ export default function StickerGallery({
   useEffect(() => {
     const el = dialog.current!;
     el.showModal();
-    el.querySelector(
-      '.album-collections [aria-pressed="true"]',
-    )?.scrollIntoView({
-      inline: "nearest",
-      block: "nearest",
-    });
     return () => el.close();
   }, []);
   return (
@@ -104,40 +99,17 @@ export default function StickerGallery({
             <X />
           </button>
         </header>
-        <div className="album-collections" role="group" aria-label="Coleções">
-          <button
-            type="button"
-            aria-pressed={!personal && browseAll}
-            onClick={() => setMode("all")}
-          >
-            Todos
-          </button>
-          <button
-            type="button"
-            aria-pressed={personal}
-            onClick={() => setMode("personal")}
-          >
-            Meu personagem <span aria-hidden="true">{characterIds.length}</span>
-          </button>
-          {stickerCollections.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={
-                !personal && !browseAll && item.id === collection.id
-              }
-              onClick={() => {
-                setMode("collection");
-                if (item.id === collection.id && !browseAll) return;
-                select(item.ids[0]);
-                setShowAll(item.showAll);
-              }}
-            >
-              {item.name}
-              <span aria-hidden="true">{item.ids.length}</span>
-            </button>
-          ))}
-        </div>
+        <StickerCollections active={mode === "collection" ? collection.id : mode} onSelect={(id) => {
+          if (id === "all" || id === "personal") {
+            setMode(id);
+            return;
+          }
+          setMode("collection");
+          if (id === collection.id && !browseAll) return;
+          const item = stickerCollections.find((item) => item.id === id)!;
+          select(item.ids[0]);
+          setShowAll(item.showAll);
+        }} />
         {personal ? (
           <CharacterPicker
             eventId={eventId}

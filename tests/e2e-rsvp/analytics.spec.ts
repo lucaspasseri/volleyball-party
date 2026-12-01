@@ -447,6 +447,8 @@ test("declining metrics preserves the guest reveal and playground while the empt
   await page.getByRole("button", { name: "Usar esta figurinha" }).click();
   await page.getByRole("button", { name: "Guardar lugar" }).click();
   await expect(page.locator(".beach-feedback")).toHaveText("Lugar guardado!");
+  const { placements } = await (await request.get(`${fixture}/__state`)).json();
+  expect(placements["guest-test-maria"]).toMatchObject({ sticker_id: "levantadora" });
   expect(analyticsRequests).toEqual([]);
   expect(await events(request)).toEqual([]);
 });

@@ -2,6 +2,8 @@
 
 Organizers can open **Análise espacial da praia** from **Análise do convite**, or visit `/admin/analytics/spatial` after signing in through the invitation. The report starts with the last seven São Paulo calendar days and accepts up to 366 inclusive days. Date, interaction, collection, sticker, destination zone and scene are URL filters. The map's viewing mode, layer and smoothing are local controls. **Limpar filtros** restores the default date range, filters and map view.
 
+The report reads received analytics events when the page queries PostgreSQL. **Atualizar dados** repeats the current query and preserves the open map controls. The query time is shown in São Paulo time and refers to the query itself. Browser delivery can still be pending when the query completes. During refresh the dashboard labels the previous result, and a failed query offers **Tentar novamente**. The invitation playground displays the current saved placements visible to the viewer.
+
 ## Data flow
 
 ```mermaid
@@ -22,7 +24,7 @@ Migration 010 adds `pesca.analytics_spatial_zones`, a partial index on event sce
 
 ### Events and coordinates
 
-Goal 4 reads the existing version-1 event contracts and can use previously retained records. `playground_viewed` supports reach in the invitation report. The spatial report uses these four interaction types. [Full event dictionary and consent rules](ANALYTICS.md#scope-and-event-definitions)
+The spatial report reads version-1 event contracts and can use previously retained records for the active invitation event. `playground_viewed` supports reach in the invitation report. The spatial report uses these four interaction types. [Full event dictionary and consent rules](ANALYTICS.md#scope-and-event-definitions)
 
 | Event | Counted when | Spatial data |
 | --- | --- | --- |
@@ -31,7 +33,7 @@ Goal 4 reads the existing version-1 event contracts and can use previously retai
 | `sticker_repositioned` | A successful save changes the anchor after four-decimal rounding. A save that changes both the sticker and its position can contribute to both operation counts. | Previous and destination anchors, plus the opaque placement key when available. |
 | `sticker_removed` | A photo deletion or replacement deletes a saved personalized sticker. | Scene and optional opaque placement key. Removal has no destination coordinate. |
 
-Each browser event carries its event ID, timestamp and pseudonymous visitor and session IDs. The ingestion path validates the properties, deduplicates by event ID and applies the existing rate limit. The placement key, when present, links committed observations of the same placement. The existing `ANALYTICS_RSVP_SECRET` derives that key. A failed save or abandoned draft contributes no placement or repositioning. Device category is unavailable in the event contract.
+Sticker saves succeed independently of metrics consent. With consent, the browser queues an event after a successful save. Ingestion validates the consent cookie, payload and active invitation event, deduplicates event IDs and applies the existing rate limit. Each event carries a timestamp and pseudonymous visitor and session IDs. The optional placement key links observations of the same placement and is derived with `ANALYTICS_RSVP_SECRET`. A failed save or abandoned draft contributes no placement or repositioning. The spatial report has no device filter.
 
 The `copacabana-v1` coordinate system spans the full 1536 × 1024 artwork. The upper-left is `(0, 0)`, the lower-right is `(1, 1)`, and both endpoints are inclusive. The playground converts viewport pointer input through the uncropped scene element's rectangle, which already includes camera panning, scaling and scroll offsets. Persistence stores a normalized center using the existing sticker convention. Analytics and rendering derive the same ground anchor with `feet()`. Responsive image files display the same composition. In the report, the SVG image and projected points share a single viewBox, so they scale together.
 
@@ -62,9 +64,9 @@ The heatmap uses the cell center and count as weighted observations for `d3-cont
 
 ## Privacy and performance
 
-The cohort and every published count by event type, day, map cell, sticker, collection, zone or transition require at least three distinct consenting visitors. Empty and smaller cohorts render the same message. Group thresholds limit direct disclosure of sparse activity. Repeated queries can still let an authorized organizer infer some differences between overlapping aggregates.
+The cohort and every displayed count by event type, day, map cell, sticker, collection, zone or transition require at least three distinct consenting visitors. One successful placement therefore appears on the playground while its map cell remains hidden. Even a report with visible totals can have hidden cells if visitors placed stickers in separate regions. Empty and smaller cohorts render the same message. Group thresholds limit direct disclosure of sparse activity. Repeated queries can still let an authorized organizer infer some differences between overlapping aggregates.
 
-The report sends only counts, catalog categories, zone polygons, days and positions quantized to a 24 × 16 grid. PostgreSQL assigns cells and applies the threshold before transmitting aggregates. Heat and point layers show the same released cells. Arrows represent zone-to-zone totals without reconstructing paths. Visitor and session IDs, placement keys, event timestamps, names, account data and raw coordinates stay server-side. The grid, date span, catalog and zone count bound response size. Migration 010 uses a partial scene/time index for the event scan. The disposable database suite exercises a 40,000-event report under a five-second statement timeout.
+The report sends counts, catalog categories, zone polygons, days and positions quantized to a 24 × 16 grid, along with the report query time. PostgreSQL assigns cells and applies the threshold before transmitting aggregates. Heat and point layers show the same released cells. Arrows summarize zone-to-zone totals. Visitor and session IDs, placement keys, individual event timestamps, names, account data and raw coordinates stay server-side. The grid, date span, catalog and zone count bound response size. The event scan is bounded by the active event, scene and time range. Migrations 010 and 020 provide scene/time and event/time indexes. The disposable database suite exercises a 40,000-event report under a five-second statement timeout.
 
 Consent, withdrawal and retention policies are shared with the rest of invitation analytics. Browser events are best-effort and the consenting population can differ from all guests. [Consent and operation](ANALYTICS.md#consent-visitors-and-sessions)
 
@@ -75,6 +77,8 @@ Consent, withdrawal and retention policies are shared with the rest of invitatio
 3. To explore the sample in a visible browser, run `npm run test:e2e:rsvp -- spatial.spec.ts --debug --project desktop -g "explores heat"`. In the Playwright inspector, step through sign-in and stop after navigation to the report. Try the smoothing slider, switch to **Movimentos**, select **Zonas**, and click the coolers to cross-filter the dashboard. Repeat without `--debug` to generate desktop and mobile screenshots at `test-results-rsvp/**/spatial-heatmap.png`.
 
 The same test checks the breadcrumb alignment and captures the report header. [Desktop](screenshots/speech-bubbles/breadcrumb-desktop.webp) · [Mobile](screenshots/speech-bubbles/breadcrumb-mobile.webp)
-4. For production, apply the pending migrations through 020 with the normal `npm run db:migrate:production` owner connection, deploy the app, then smoke-test organizer access and the existing retention schedule. The report uses the existing environment variables and can read retained production events after the migration. [Deployment guide](operations.md#migrations-and-deployment)
+4. The map and refresh controls use the existing schema and environment variables. For a new environment, follow the repository's migration and deployment steps. [Deployment guide](operations.md#migrations-and-deployment)
+
+Run `npm run test:e2e:rsvp -- spatial-placement.spec.ts` to save three browser placements in one cell, verify their rendered heat contours against the expected cell, and move them to another cell at the scene edge. `npm run test:db` also checks exact cells before and after a recorded removal, including São Paulo date boundaries.
 
 A geometry change that moves physical features in the normalized artwork requires a new scene identifier. Compare maps within a compatible scene. Viewport resizing, responsive image resolution and changes to the camera alone keep the same coordinate space.

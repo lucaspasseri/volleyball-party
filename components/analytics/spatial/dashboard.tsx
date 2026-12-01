@@ -56,7 +56,7 @@ export function SpatialDashboard({ report, filters }: { report: SpatialReport; f
           </>
         ) : (
           <div className={reportStyles.panel} role="status">
-            Não há dados suficientes para exibir métricas neste recorte. Amplie as datas ou limpe os filtros para explorar mais interações.
+            Não há dados suficientes para exibir métricas neste recorte. São necessários pelo menos três visitantes que permitiram métricas. Amplie as datas ou limpe os filtros.
           </div>
         )}
       </section>

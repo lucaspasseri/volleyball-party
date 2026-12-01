@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { scenePoint, placementAt } from "../lib/beach";
+import { destination, scenePoint, placementAt } from "../lib/beach";
 import { beachScene } from "../lib/beach-art";
 import { stickerCoordinates } from "../lib/analytics/stickers";
 import { spatialChart } from "../lib/analytics/spatial/chart-data";
@@ -43,6 +43,15 @@ test("spatial filters validate catalog matches, dates, scene and round-trip the 
     { de: ["2026-11-01", "2026-11-02"] }, { colecao: "haikyu", figurinha: "coco" },
     { zona: "another-zone" }, { interacao: "playground_viewed" },
   ]) assert.equal(readSpatialFilters(invalid, date).filters, null);
+});
+
+test("placement and analytics agree on the playable boundary after panning and zooming", () => {
+  const rect = { left: -650, top: -380, width: 1200, height: 800 };
+  for (const [x, expected] of [[.02, .045], [.98, .955]]) {
+    const intended = scenePoint({ x: rect.left + rect.width * x, y: rect.top + rect.height * .99 }, rect);
+    const placement = placementAt(destination(intended, [], true, "siri"), "siri");
+    assert.deepEqual(stickerCoordinates(placement), { x: expected, y: .976 });
+  }
 });
 
 test("density estimates are deterministic, weighted and respond to bandwidth", () => {
